@@ -1,0 +1,4 @@
+#!/command/with-contenv sh
+# Runs Laravel's scheduler (see routes/console.php: hourly Xero sync). s6 restarts it if it stops.
+cd /var/www/html || exit 1
+exec php artisan schedule:work --no-interaction

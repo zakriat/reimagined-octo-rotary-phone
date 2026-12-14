@@ -1,0 +1,328 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\CrmRecord;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+
+class WorkflowController extends Controller
+{
+    private function staff(Request $r): void
+    {
+        abort_unless($r->user()->canAccess('cases') && $r->user()->role !== 'client', 403);
+    }
+
+    private function caseRecord(int $id): CrmRecord
+    {
+        return CrmRecord::where('module', 'cases')->findOrFail($id);
+    }
+
+    private function access(Request $r, int $id): CrmRecord
+    {
+        $case = $this->caseRecord($id);
+        abort_unless($r->user()->active, 403);
+        if ($r->user()->role === 'client') {
+            abort_unless(\App\Support\Portal::canSee($r->user(), $id), 404);
+        } else {
+            $this->staff($r);
+        }
+
+        return $case;
+    }
+
+    public function calendar(Request $r)
+    {
+        abort_unless($r->user()->active && $r->user()->canAccess('calendar'), 403);
+        $month = $r->validate(['month' => 'nullable|date_format:Y-m'])['month'] ?? now()->format('Y-m');
+        $monthDate = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
+
+        $allowedModules = array_keys(array_filter(config('crm'), fn ($v, $k) => $r->user()->canAccess($k), ARRAY_FILTER_USE_BOTH));
+        $records = CrmRecord::whereIn('module', $allowedModules)->get();
+
+        $events = collect();
+        $eventsByDate = [];
+        foreach ($records as $record) {
+            $rawDate = $record->data['starts_at'] ?? $record->data['scheduled_at'] ?? $record->data['due_date'] ?? null;
+            if (! $rawDate) {
+                continue;
+            }
+            $dayKey = substr($rawDate, 0, 10);
+            $kind = match ($record->module) {
+                'appointments', 'diagnostics', 'rehab' => 'appt',
+                'invoices' => 'payment',
+                default => 'report',
+            };
+            $eventsByDate[$dayKey][] = [
+                'kind' => $kind,
+                'title' => $record->title,
+                'module' => $record->module,
+                'id' => $record->id,
+            ];
+            if (str_starts_with($rawDate, $month)) {
+                $events->push(['date' => $rawDate, 'record' => $record, 'kind' => $kind]);
+            }
+        }
+        $events = $events->sortBy('date');
+
+        return view('calendar', compact('month', 'monthDate', 'events', 'eventsByDate'));
+    }
+
+    public function reports(Request $r)
+    {
+        abort_unless($r->user()->active && $r->user()->canAccess('mi_reports'), 403);
+        $tab = $r->input('tab', 'appointment');
+        $from = $r->input('from', now()->startOfMonth()->toDateString());
+        $to = $r->input('to', now()->endOfMonth()->toDateString());
+        $ip = $r->input('ip', '');
+        $caseType = $r->input('case_type', '');
+
+        $summary = [];
+        foreach (config('crm') as $key => $def) {
+            if ($r->user()->canAccess($key)) {
+                $summary[$key] = CrmRecord::where('module', $key)->selectRaw('status, count(*) as total')->groupBy('status')->get();
+            }
+        }
+        $finance = $r->user()->canAccess('invoices')
+            ? CrmRecord::where('module', 'invoices')->selectRaw('status, sum(amount_minor) as amount')->groupBy('status')->get()
+            : collect();
+
+        $reportRecords = collect();
+        $exportModule = 'cases';
+
+        if ($tab === 'payment' && $r->user()->canAccess('invoices')) {
+            $exportModule = 'invoices';
+            $reportRecords = CrmRecord::where('module', 'invoices')
+                ->whereNotIn('status', ['Paid', 'Void'])
+                ->orderBy('due_date')
+                ->get();
+        } elseif ($tab === 'paid' && $r->user()->canAccess('invoices')) {
+            $exportModule = 'invoices';
+            $reportRecords = CrmRecord::where('module', 'invoices')
+                ->where('status', 'Paid')
+                ->latest('updated_at')
+                ->get();
+        } elseif ($r->user()->canAccess('cases')) {
+            $q = CrmRecord::where('module', 'cases');
+            if ($tab === 'appointment') {
+                $q->where('status', 'Active'); // same as the dashboard and case list counts
+            } elseif ($tab === 'report') {
+                $q->where('status', 'Awaiting report');
+            } elseif ($tab === 'date') {
+                $q->whereDate('created_at', '>=', $from)->whereDate('created_at', '<=', $to);
+            } elseif ($tab === 'ip' && $ip !== '') {
+                $q->where('data->instructing_party', 'like', '%'.$ip.'%');
+            } elseif ($tab === 'type' && $caseType !== '') {
+                $q->where('data->case_type', 'like', '%'.$caseType.'%');
+            }
+            $reportRecords = $q->latest('updated_at')->get();
+        }
+
+        $instructingParties = CrmRecord::where('module', 'cases')->get()->pluck('data.instructing_party')->filter()->unique()->sort()->values();
+        $caseTypes = CrmRecord::where('module', 'cases')->get()->pluck('data.case_type')->filter()->unique()->sort()->values();
+
+        return view('reports', compact(
+            'tab',
+            'from',
+            'to',
+            'ip',
+            'caseType',
+            'summary',
+            'finance',
+            'reportRecords',
+            'exportModule',
+            'instructingParties',
+            'caseTypes'
+        ));
+    }
+
+    public function financials(Request $r)
+    {
+        abort_unless($r->user()->active && ($r->user()->canAccess('invoices') || $r->user()->canAccess('company_financials')), 403);
+        $companyFinance = $r->user()->canAccess('company_financials');
+        $invoiceAccess = $r->user()->canAccess('invoices');
+
+        $invoices = CrmRecord::where('module', 'invoices')->latest('updated_at')->get();
+        $today = now();
+        $todayStr = $today->toDateString();
+        $monthStart = $today->copy()->startOfMonth()->toDateString();
+
+        $salesIssuedMinor = $invoices->where('status', '!=', 'Void')->sum('amount_minor');
+        $overdueInvoices = $invoices->filter(fn ($i) => ! in_array($i->status, ['Paid', 'Void'], true) && $i->due_date && $i->due_date->toDateString() < $todayStr);
+        $overdueMinor = $overdueInvoices->sum('amount_minor');
+        $overdueCount = $overdueInvoices->count();
+        $overdue1_30 = $overdueInvoices->filter(fn ($i) => $i->due_date->diffInDays($today) <= 30)->count();
+        $overdue31_60 = $overdueInvoices->filter(fn ($i) => $i->due_date->diffInDays($today) > 30 && $i->due_date->diffInDays($today) <= 60)->count();
+        $overdue60Plus = $overdueInvoices->filter(fn ($i) => $i->due_date->diffInDays($today) > 60)->count();
+
+        $paymentsReceivedMinor = $invoices->where('status', 'Paid')->sum('amount_minor');
+        $collectedThisMonthMinor = $invoices->filter(fn ($i) => $i->status === 'Paid' && $i->updated_at && $i->updated_at->toDateString() >= $monthStart)->sum('amount_minor');
+        $draftCount = $invoices->where('status', 'Draft')->count();
+        $awaitingCount = $invoices->whereIn('status', ['Issued', 'Sent', 'Overdue'])->count();
+        $creditNotesMinor = $invoices->where('status', 'Void')->sum('amount_minor');
+        $unmatchedInvoicesCount = $invoices->filter(fn ($i) => empty($i->data['xero_ref']))->count();
+
+        $casesWithCosts = CrmRecord::where('module', 'cases')->get(['id', 'reference', 'title', 'data']);
+        $expertCosts = 0.0;
+        $diagRehabCosts = 0.0;
+        $disbursements = 0.0;
+        $costRecords = collect();
+        foreach ($casesWithCosts as $c) {
+            $ef = (float) preg_replace('/[^0-9.]/', '', (string) ($c->data['expert_fee'] ?? '0'));
+            $dr = (float) preg_replace('/[^0-9.]/', '', (string) ($c->data['diag_rehab_cost'] ?? '0'));
+            $db = (float) preg_replace('/[^0-9.]/', '', (string) ($c->data['disbursements'] ?? '0'));
+            $expertCosts += $ef;
+            $diagRehabCosts += $dr;
+            $disbursements += $db;
+            if (($ef + $dr + $db) > 0) {
+                $costRecords->push((object) [
+                    'id' => $c->id,
+                    'reference' => $c->reference ?? '#'.$c->id,
+                    'title' => $c->title,
+                    'total' => $ef + $dr + $db,
+                ]);
+            }
+        }
+        $totalCaseCosts = $expertCosts + $diagRehabCosts + $disbursements;
+        $xeroConnection = \App\Models\XeroConnection::latest('id')->first();
+        $xeroConfigured = app(\App\Services\XeroService::class)->isConfigured();
+
+        return view('financials', compact(
+            'companyFinance',
+            'invoiceAccess',
+            'invoices',
+            'salesIssuedMinor',
+            'overdueMinor',
+            'overdueCount',
+            'overdue1_30',
+            'overdue31_60',
+            'overdue60Plus',
+            'paymentsReceivedMinor',
+            'collectedThisMonthMinor',
+            'draftCount',
+            'awaitingCount',
+            'creditNotesMinor',
+            'unmatchedInvoicesCount',
+            'expertCosts',
+            'diagRehabCosts',
+            'disbursements',
+            'totalCaseCosts',
+            'costRecords',
+            'xeroConnection',
+            'xeroConfigured'
+        ));
+    }
+
+    public function time(Request $r, int $id)
+    {
+        // Timers run on Medical cases, Rehab/RX and Diagnostic records.
+        $record = CrmRecord::whereIn('module', ['cases', 'rehab', 'diagnostics'])->findOrFail($id);
+        abort_unless($r->user()->role !== 'client' && $r->user()->canAccess($record->module), 403);
+        $r->validate(['action' => ['required', Rule::in(['start', 'stop'])]]);
+        DB::transaction(function () use ($r, $id) {
+            User::whereKey($r->user()->id)->lockForUpdate()->first();
+            $running = DB::table('time_entries')->where('user_id', $r->user()->id)->whereNull('ended_at')->first();
+            if ($r->input('action') === 'start') {
+                abort_if($running, 422, 'Stop your running timer before starting another.');
+                DB::table('time_entries')->insert(['case_id' => $id, 'user_id' => $r->user()->id, 'started_at' => now()]);
+            } else {
+                abort_unless($running && (int) $running->case_id === $id, 422, 'No running timer for this case.');
+                DB::table('time_entries')->where('id', $running->id)->update([
+                    'ended_at' => now(),
+                    'seconds' => max(0, now()->timestamp - strtotime($running->started_at)),
+                ]);
+            }
+        });
+
+        return back()->with('success', 'Timer updated.');
+    }
+
+    /**
+     * The client portal: a list of the login's cases and, for the open case, its progress timeline only.
+     * Staff see the same pages as a read-only preview (?preview=client or ?preview=ip).
+     */
+    public function portal(Request $r, ?int $id = null)
+    {
+        abort_unless($r->user()->active, 403);
+        $user = $r->user();
+        if ($user->role === 'client') {
+            $view = $user->isIp() ? 'ip' : 'client';
+            $preview = null;
+            $cases = CrmRecord::where('module', 'cases')->whereIn('id', \App\Support\Portal::caseIds($user))->latest('updated_at')->get();
+        } else {
+            $this->staff($r);
+            $preview = in_array($r->query('preview'), ['client', 'ip'], true) ? $r->query('preview') : null;
+            if (! $preview) {
+                return redirect('/portal'.($id ? '/'.$id : '').'?preview=client');
+            }
+            $view = $preview;
+            $cases = CrmRecord::where('module', 'cases')->latest('updated_at')->get();
+        }
+
+        $case = $id ? $this->access($r, $id) : null;
+        $timeline = [];
+        if ($case) {
+            $related = CrmRecord::where('case_id', $case->id)->whereIn('module', ['invoices', 'appointments'])->get();
+            $timeline = \App\Support\CaseWorkflow::completed($case, $related);
+            if ($view === 'client') {
+                // The injured client isn't billed: no invoice steps.
+                $timeline = array_values(array_filter($timeline, fn ($step) => $step['key'] !== 'invoice_sent_to_ip'));
+                foreach ($timeline as &$step) {
+                    $step['title'] = trim(str_ireplace('with Invoice', '', $step['title']));
+                    $step['description'] = trim(str_ireplace('with invoice', '', $step['description']));
+                }
+                unset($step);
+            }
+        }
+
+        return view('portal', compact('cases', 'case', 'timeline', 'view', 'preview'));
+    }
+
+    /** IP Partner: the firm's file handler logins, to approve, refuse or switch off. */
+    public function team(Request $r)
+    {
+        $partner = $this->partner($r);
+        $handlers = User::where('role', 'client')->where('portal_type', 'ip_handler')->where('contact_id', $partner->contact_id)->orderBy('name')->get();
+
+        return view('portal-team', [
+            'waiting' => $handlers->filter(fn ($u) => ! $u->active && ! $u->portal_refused_at)->values(),
+            'approved' => $handlers->filter(fn ($u) => $u->active)->values(),
+            'firm' => $partner->firm,
+        ]);
+    }
+
+    public function teamAction(Request $r, int $user)
+    {
+        $partner = $this->partner($r);
+        $handler = User::where('role', 'client')->where('portal_type', 'ip_handler')->where('contact_id', $partner->contact_id)->findOrFail($user);
+        $action = $r->validate(['action' => ['required', Rule::in(['approve_own', 'approve_firm', 'refuse', 'switch_off'])]])['action'];
+
+        $handler->update(match ($action) {
+            'approve_own' => ['active' => true, 'portal_scope' => 'own', 'portal_refused_at' => null],
+            'approve_firm' => ['active' => true, 'portal_scope' => 'firm', 'portal_refused_at' => null],
+            'refuse' => ['active' => false, 'portal_refused_at' => now()],
+            'switch_off' => ['active' => false],
+        });
+        if (! $handler->active) {
+            DB::table('sessions')->where('user_id', $handler->id)->delete();
+        }
+
+        return back()->with('success', $handler->name.match ($action) {
+            'approve_own' => ' approved: they can see the cases they handle.',
+            'approve_firm' => ' approved: they can see all of the firm’s cases.',
+            'refuse' => ' refused.',
+            'switch_off' => ' switched off: they can no longer sign in.',
+        });
+    }
+
+    private function partner(Request $r): User
+    {
+        $user = $r->user();
+        abort_unless($user->active && $user->portalType() === 'ip_partner' && $user->contact_id, 403);
+
+        return $user;
+    }
+}
