@@ -58,6 +58,7 @@ class CaseLettersTest extends TestCase
         $case = $this->fullCase();
         $this->assertStringContainsString('/images/3-H.jpg', $this->html($case, 'instructions_letter_me'));
         $this->assertStringContainsString('/images/3-F.jpg', $this->html($case, 'instructions_letter_me'));
+        $this->assertStringContainsString('<a href="/records/cases/'.$case->id.'/edit?tab=documents">← Back to Case</a>', $this->html($case, 'instructions_letter_me'));
         $html = $this->letter($case, 'instructions_letter_me');
 
         foreach (['Our Ref: MLD250300', 'INSTRUCTION LETTER FOR', 'NEURO PSYCHIATRIST', 'Solicitor Ref: EX/AB/000162/1',

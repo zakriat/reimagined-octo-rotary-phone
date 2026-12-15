@@ -31,6 +31,7 @@ class CaseLetter
 
         return [
             'case' => (object) [
+                'id' => $case->id,
                 'our_ref' => $case->reference ?? '#'.$case->id,
                 'ip_reference_no' => self::text($d['ip_reference'] ?? null),
                 'accident_date' => self::date($d['accident_date'] ?? null),
