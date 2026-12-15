@@ -61,9 +61,11 @@ class CaseLettersTest extends TestCase
         $this->assertStringContainsString('<a href="/records/cases/'.$case->id.'/edit?tab=documents">← Back to Case</a>', $this->html($case, 'instructions_letter_me'));
         $html = $this->letter($case, 'instructions_letter_me');
 
-        foreach (['Our Ref: MLD250300', 'INSTRUCTION LETTER FOR', 'NEURO PSYCHIATRIST', 'Solicitor Ref: EX/AB/000162/1',
-            'Jane Doe', '13/08/1985', '28/06/2024', '25 Longshaw Close, Manchester, M8 5XL', 'Harris & Co Solicitors', '1 Law Street',
-            'Phone: 0113 000 0000', 'Email: files@harris.test', '07448184805', 'Dr Amir Khan',
+        // Same layout as the old live site: title left, refs stacked right, one four-column details table.
+        $this->assertStringContainsString('<strong>Harris &amp; Co Solicitors</strong><br>1 Law Street', $this->html($case, 'instructions_letter_me'));
+        foreach (['INSTRUCTION LETTER FOR NEURO PSYCHIATRIST Report', 'Our Ref: MLD250300', 'IP Ref: EX/AB/000162/1',
+            'Mr Jane Doe', '13/08/1985', '28/06/2024', "Client Address Client's Contact Expert Name Instructing Party Details",
+            '25 Longshaw Close, Manchester, M8 5XL', '07448184805', 'Amir Khan', "Tel:\u{00A0}0113 000 0000", "Email:\u{00A0}files@harris.test",
             'comprehensive, independent medical legal report', 'Civil Procedure Rules (CPR) Part 35', 'Yours sincerely,'] as $text) {
             $this->assertStringContainsString($text, $html);
         }
@@ -82,12 +84,15 @@ class CaseLettersTest extends TestCase
 
     public function test_appointment_letter_to_instructing_party(): void
     {
-        $html = $this->letter($this->fullCase(), 'appointment_letter_ip');
+        $case = $this->fullCase();
+        $html = $this->letter($case, 'appointment_letter_ip');
 
         foreach (['Harris & Co Solicitors', '1 Law Street', 'Leeds LS1 1AA', 'Dear Sirs', 'Re: Jane Doe', 'Dr Amir Khan', '17th February 2026, Tuesday',
             '17:00', 'Juniper Hill', 'Venue Type:', 'Expert Clinic', '£150.00'] as $text) {
             $this->assertStringContainsString($text, $html);
         }
+        // Client Details / Appointment Details headings are black, not blue.
+        $this->assertStringNotContainsString('#1e3a8a', $this->html($case, 'appointment_letter_ip'));
     }
 
     public function test_diagnostic_and_rehab_letters_use_the_linked_referrals(): void
@@ -112,9 +117,8 @@ class CaseLettersTest extends TestCase
         $case = $this->record('cases', ['client_name' => 'Jane Doe', 'expert' => 'TBC'], ['reference' => 'MLD250301']);
 
         $me = $this->letter($case, 'instructions_letter_me');
-        foreach (['N/A', 'Not specified', 'To be confirmed'] as $text) {
-            $this->assertStringContainsString($text, $me);
-        }
+        $this->assertStringContainsString('INSTRUCTION LETTER FOR MEDICAL Report', $me);
+        $this->assertGreaterThanOrEqual(6, substr_count($me, '.....................'), 'IP ref, DOB, incident date, address, contact, expert and instructing party show dots.');
         $this->assertStringContainsString('Date TBC', $this->letter($case, 'appointment_letter_client'));
         $dx = $this->letter($case, 'instructions_letter_diagnostic');
         $this->assertStringContainsString('........................', $dx);

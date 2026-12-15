@@ -38,7 +38,7 @@
         .greeting { margin-bottom: 6pt; font-weight: normal; }
         .subject { margin-bottom: 8pt; text-decoration: underline; font-weight: bold; }
         .para { margin-bottom: 7pt; }
-        .section-title { font-weight: bold; margin-bottom: 4pt; color: #1e3a8a; border-bottom: 1pt solid #cbd5e1; padding-bottom: 2pt; }
+        .section-title { font-weight: bold; margin-bottom: 4pt; color: #000; border-bottom: 1pt solid #cbd5e1; padding-bottom: 2pt; }
         .details-block { margin-bottom: 8pt; }
         .detail-row { display: table; width: 100%; margin-bottom: 3pt; }
         .detail-label { display: table-cell; width: 130pt; font-weight: bold; vertical-align: top; }

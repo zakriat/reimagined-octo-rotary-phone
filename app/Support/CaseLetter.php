@@ -28,15 +28,18 @@ class CaseLetter
     {
         $d = $case->data ?? [];
         $expert = self::expert($d['expert'] ?? null);
+        $client = self::client($case);
+        $party = self::party($d['instructing_party'] ?? null);
+        $accident = self::date($d['accident_date'] ?? null);
 
-        return [
+        return self::expertLetter($case, $client, $party, $accident) + [
             'case' => (object) [
                 'id' => $case->id,
                 'our_ref' => $case->reference ?? '#'.$case->id,
                 'ip_reference_no' => self::text($d['ip_reference'] ?? null),
-                'accident_date' => self::date($d['accident_date'] ?? null),
-                'client' => self::client($case),
-                'instructingParty' => self::party($d['instructing_party'] ?? null),
+                'accident_date' => $accident,
+                'client' => $client,
+                'instructingParty' => $party,
                 'currentAppointment' => $expert ? (object) ['medicalExpert' => $expert] : null,
             ],
             'appointment' => (object) [
@@ -48,10 +51,49 @@ class CaseLetter
                 'medicalExpert' => $expert,
             ],
             'expert' => $expert,
-            'reportType' => $case->shown('report_type'),
+            'reportType' => $case->shown('report_type', 'Medical'),
             'diagnostic' => self::diagnostic($case),
             'rehab' => self::rehab($case),
             'company' => (object) ['company_phone' => null],
+        ];
+    }
+
+    /**
+     * The values the live site's expert instruction letter reads, built as it built them: dotted lines for anything
+     * missing, the client's title before their name, the expert as named on the case, and the instructing party's
+     * name in bold with its address, phone and email under it.
+     */
+    private static function expertLetter(CrmRecord $case, object $client, ?object $party, ?Carbon $accident): array
+    {
+        $d = $case->data ?? [];
+        $dots = '.....................';
+        $ip = $dots;
+        if ($party) {
+            $lines = ['<strong>'.e($party->name).'</strong>'];
+            if ($party->address) {
+                $lines[] = e($party->address);
+            }
+            if ($party->phone) {
+                $lines[] = 'Tel:&nbsp;'.e($party->phone);
+            }
+            if ($party->email) {
+                $lines[] = 'Email:&nbsp;'.e($party->email);
+            }
+            $ip = implode('<br>', $lines);
+        }
+        $expert = self::text($d['expert'] ?? null);
+
+        return [
+            'ourReference' => $case->reference ?? 'MLD..................',
+            'solicitorReference' => self::text($d['ip_reference'] ?? null) ?? $dots,
+            'clientName' => trim(self::text($d['client_title'] ?? null).' '.$client->full_name),
+            'clientDOB' => $client->dob?->format('d/m/Y') ?? $dots,
+            'incidentDate' => $accident?->format('d/m/Y') ?? $dots,
+            'clientAddress' => $client->full_address ?? $dots,
+            'instructingPartyDetails' => $ip,
+            'claimantContact' => $client->mobile ?? $client->landline ?? $dots,
+            'expertName' => $expert && ! in_array(strtolower($expert), self::NO_EXPERT, true) ? $expert : $dots,
+            'companyName' => 'ML Doctors',
         ];
     }
 

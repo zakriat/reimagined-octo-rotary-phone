@@ -1,11 +1,12 @@
-{{-- Copied from the old system's PDF letters (wording unchanged); filled by App\Support\CaseLetter. --}}
-<!DOCTYPE html>
+{{-- The old live site's version of this letter (June 2026), wording and layout unchanged; filled by App\Support\CaseLetter. --}}
+z<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
-    <title>Instructions Letter to Medical Expert</title>
+    <title>Instructions Letter to ME</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
+
         body {
             font-family: Arial, sans-serif;
             font-size: 10pt;
@@ -13,28 +14,46 @@
             line-height: 1.35;
             width: 100%;
         }
+
+        /*
+        |------------------------------------------------------------------
+        | A4 = 842pt tall × 595pt wide
+        | Header 3-H.jpg (1414×439px): 595*(439/1414) = 184.7pt → 187pt
+        | Footer 3-F.jpg (1414×362px): 595*(362/1414) = 152.3pt → 154pt
+        | Available content = 842 - 187 - 154 = 501pt
+        |------------------------------------------------------------------
+        */
         .header {
             position: fixed;
             top: 0; left: 0; right: 0;
             width: 100%;
         }
         .header img { width: 100%; display: block; }
+
         .footer {
             position: fixed;
             bottom: 0; left: 0; right: 0;
             width: 100%;
         }
         .footer img { width: 100%; display: block; }
+
         .content-wrapper {
             padding-top: 187pt;
             padding-bottom: 154pt;
-            padding-left: 20pt;
-            padding-right: 20pt;
+            padding-left: 14pt;
+            padding-right: 14pt;
         }
+
+        /*
+        |------------------------------------------------------------------
+        | HEADER ROW: Our Ref | TITLE | Solicitor Ref + Date  (one line)
+        | Right cell 30% + 9pt font prevents long refs wrapping badly
+        |------------------------------------------------------------------
+        */
         .header-row {
             display: table;
             width: 100%;
-            margin-bottom: 8pt;
+            margin-bottom: 7pt;
         }
         .header-left {
             display: table-cell;
@@ -42,7 +61,9 @@
             vertical-align: middle;
             font-weight: bold;
             font-size: 11pt;
+            white-space: nowrap;
         }
+        .header-center { display: none; }
         .header-right {
             display: table-cell;
             width: 35%;
@@ -55,15 +76,17 @@
             color: #008001;
             font-weight: bold;
         }
+
+        /* Tables — slightly slimmer padding than before */
         .main-table, .section-table {
             width: 100%;
             border-collapse: collapse;
             border: 1.5pt solid #000;
-            margin-bottom: 6pt;
+            margin-bottom: 5pt;
         }
         .main-table td, .section-table td {
             border: 1pt solid #000;
-            padding: 4pt 8pt;
+            padding: 4pt 8pt;   /* reduced top/bottom from 5pt to 4pt */
             vertical-align: top;
         }
         .table-header, .section-header {
@@ -71,21 +94,25 @@
             font-weight: bold;
             text-align: center;
         }
+
+        /* Content paragraphs */
         .content-section {
-            margin-bottom: 6pt;
+            margin-bottom: 5pt;
             text-align: justify;
             line-height: 1.35;
             font-size: 10pt;
         }
-        .content-section p { margin-bottom: 4pt; }
+        .content-section p { margin: 0; }
+
+        /* Signature */
         .signature-section {
-            margin-top: 10pt;
+            margin-top: 8pt;
             font-size: 10pt;
             line-height: 1.5;
         }
         .company-name {
             font-weight: bold;
-            margin-top: 6pt;
+            margin-top: 8pt;
         }
     </style>
     @include('letters.partials.screen')
@@ -97,22 +124,23 @@
         <img src="/images/3-H.jpg" alt="ML Doctors Header">
     </div>
 
+
     <div class="footer">
         <img src="/images/3-F.jpg" alt="ML Doctors Footer">
     </div>
 
     <div class="content-wrapper">
 
+        <!-- TITLE (left) | Our Ref + Solicitor Ref + Date (right) — always one line -->
         <div class="header-row">
-            <div class="header-left" style="width:20%; font-size:9pt; font-weight:normal;">
-                Our Ref: {{ $case->our_ref }}
+            <div class="header-left">
+                INSTRUCTION LETTER FOR <span class="report-type">{{ strtoupper($reportType) }}</span> Report
             </div>
-            <div class="header-left" style="width:50%; text-align:center;">
-                INSTRUCTION LETTER FOR <span class="report-type" style="color:#dc3545;">{{ strtoupper(str_replace('_', ' ', $reportType ?? 'GP')) }}</span>
-            </div>
-            <div class="header-right" style="width:30%;">
-                Solicitor Ref: {{ $case->ip_reference_no ?? 'N/A' }}<br>
-                Date: {{ now()->format('d/m/Y') }}
+            <div class="header-center"></div>
+            <div class="header-right">
+                Our Ref: {{ $ourReference }}<br>
+                IP Ref: {{ $solicitorReference }}<br>
+                Date: {{ $date ?? \Carbon\Carbon::now()->format('d/m/Y') }}
             </div>
         </div>
 
@@ -124,47 +152,28 @@
                 <td class="table-header" style="width:25%;">Incident Date</td>
             </tr>
             <tr>
-                <td style="text-align:center;">{{ ucwords(str_replace('_', ' ', $reportType ?? 'General Practitioner')) }}</td>
-                <td style="text-align:center;">{{ $case->client?->full_name }}</td>
-                <td style="text-align:center;">{{ $case->client?->dob ? $case->client->dob->format('d/m/Y') : 'N/A' }}</td>
-                <td style="text-align:center;">{{ $case->accident_date ? $case->accident_date->format('d/m/Y') : 'N/A' }}</td>
+                <td style="text-align:center;">{{ $reportType }}</td>
+                <td style="text-align:center;">{{ $clientName }}</td>
+                <td style="text-align:center;">{{ $clientDOB }}</td>
+                <td style="text-align:center;">{{ $incidentDate }}</td>
             </tr>
         </table>
 
         <table class="section-table">
             <tr>
-                <td class="section-header" style="width:50%;">Client Address</td>
-                <td class="section-header" style="width:50%;">Instructing Party Details</td>
+                <td class="section-header" style="width:25%;">Client Address</td>
+                <td class="section-header" style="width:25%;">Client's Contact</td>
+                <td class="section-header" style="width:25%;">Expert Name</td>
+                <td class="section-header" style="width:25%;">Instructing Party Details</td>
             </tr>
             <tr>
-                <td style="vertical-align:top;">{{ $case->client?->full_address ?? 'Not specified' }}</td>
-                <td style="vertical-align:top;">
-                    {{ $case->instructingParty?->name ?? 'Instructing Party' }}
-                    @if($case->instructingParty?->address)
-                        {{ $case->instructingParty->address }}
-                    @endif
-                    @if($case->instructingParty?->phone)
-                        Phone: {{ $case->instructingParty->phone }}
-                    @endif
-                    @if($case->instructingParty?->email)
-                        Email: {{ $case->instructingParty->email }}
-                    @endif
-                </td>
-            </tr>
+                <td style="vertical-align:top;">{{ $clientAddress }}</td>
+                <td style="vertical-align:middle; text-align:center;">{{ $claimantContact }}</td>
+                <td style="vertical-align:middle; text-align:center;">{{ $expertName }}</td>
+                <td style="vertical-align:top;">{!! $instructingPartyDetails !!}</td>            </tr>
         </table>
 
-        <table class="section-table">
-            <tr>
-                <td class="section-header" style="width:50%;">Claimant's Contact Number</td>
-                <td class="section-header" style="width:50%;">Expert Name</td>
-            </tr>
-            <tr>
-                <td style="vertical-align:middle; text-align:center;">{{ $case->client?->mobile ?? $case->client?->landline ?? 'N/A' }}</td>
-                <td style="vertical-align:middle; text-align:center;">{{ $expert?->name ?? 'To be confirmed' }}</td>
-            </tr>
-        </table>
-
-        <div class="content-section" style="margin-top:6pt;">
+        <div class="content-section" style="margin-top:10pt;">
             <p>We have been instructed to obtain a comprehensive, independent medical legal report in relation to the injuries sustained by the claimant. Please find attached the instruction letter received from the instructing party for your reference. Should you wish to view any aspect of the instruction or require further information, please do not hesitate to contact us.</p>
         </div>
 
@@ -187,7 +196,7 @@
 
         <div class="signature-section">
             <p>Yours sincerely,</p>
-            <div class="company-name">ML Doctors</div>
+            <div class="company-name">{{ $companyName }}</div>
         </div>
 
     </div>
