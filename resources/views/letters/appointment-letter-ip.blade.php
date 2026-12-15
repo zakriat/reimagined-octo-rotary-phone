@@ -114,7 +114,7 @@
                 <span class="detail-value">
                     {{ $appointment?->appointment_date ? $appointment->appointment_date->format('jS F Y, l') : 'TBC' }}
                     @if($appointment?->appointment_time)
-                        &amp; {{ $appointment->appointment_time }}
+                        at {{ date('g:i A', strtotime($appointment->appointment_time)) }}
                     @endif
                 </span>
             </div>

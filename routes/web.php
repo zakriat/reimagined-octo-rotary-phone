@@ -44,6 +44,7 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
     Route::put('/records/{module}/{id}', [CrmController::class, 'save'])->whereNumber('id');
     Route::post('/records/{module}/{id}/archive', [CrmController::class, 'archive'])->whereNumber('id');
     Route::post('/records/{module}/{id}/restore', [CrmController::class, 'restore'])->whereNumber('id');
+    Route::post('/records/cases/{id}/delete-permanently', [CrmController::class, 'deletePermanently'])->whereNumber('id')->middleware('throttle:10,1');
     Route::post('/cases/{id}/notes', [CrmController::class, 'note'])->whereNumber('id');
     Route::post('/cases/{id}/appointments/{kind}', [CrmController::class, 'bookAppointment'])->whereNumber('id')->whereIn('kind', ['reschedule', 're-examination']);
     Route::post('/cases/{id}/documents', [CrmController::class, 'upload'])->whereNumber('id');

@@ -4,13 +4,52 @@
 @if($record->archived_at)
     <div class="archived-banner" role="status">
         <span><strong>Archived</strong> on {{ $record->archived_at->format('d M Y H:i') }}{{ $record->archivedBy ? ' by '.$record->archivedBy->name : '' }}. It is hidden from lists, pickers and reports.</span>
+        <span class="archived-banner-actions">
+        @if($module === 'cases' && auth()->user()->role === 'admin')
+            <button type="button" class="btn danger-outline" data-purge-open aria-haspopup="dialog">Delete permanently</button>
+        @endif
         @if($canDelete)
         <form method="post" action="/records/{{ $module }}/{{ $record->id }}/restore" data-keep-enabled>
             @csrf
             <button type="submit" class="btn primary">Restore</button>
         </form>
         @endif
+        </span>
     </div>
+    @if($module === 'cases' && auth()->user()->role === 'admin')
+        @php($purgeLinked = \App\Models\CrmRecord::withArchived()->where('case_id', $record->id)->count())
+        {{-- Super Admin only: delete this archived case for good, after re-entering their password. --}}
+        <dialog class="crm-dialog confirm-dialog purge-dialog" id="purgeCaseDialog" aria-labelledby="purgeCaseTitle" aria-describedby="purgeCaseText" @if($errors->has('password')) data-open-on-load @endif>
+            <form method="post" action="/records/cases/{{ $record->id }}/delete-permanently" data-keep-enabled>
+                @csrf
+                <div class="confirm-dialog-body">
+                    <span class="confirm-dialog-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.5 7.5h11l-.9 12a1.5 1.5 0 0 1-1.5 1.4H8.9a1.5 1.5 0 0 1-1.5-1.4z" fill="#fde7e5" stroke="#253246" stroke-width="1.5" stroke-linejoin="round"/><path d="M4.5 7.5h15M9.5 7.5V5.2c0-.7.5-1.2 1.2-1.2h2.6c.7 0 1.2.5 1.2 1.2v2.3" fill="none" stroke="#253246" stroke-width="1.5" stroke-linecap="round"/><path d="M10.3 11v6M13.7 11v6" stroke="#CE524E" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+                    <div>
+                        <h2 id="purgeCaseTitle">Delete {{ $record->reference ?: $record->title }} permanently?</h2>
+                        <p id="purgeCaseText">This deletes the case{{ $purgeLinked ? ' and its '.$purgeLinked.' linked '.($purgeLinked === 1 ? 'record' : 'records').' (DX/RX referrals, appointments, reports, invoices)' : '' }}, with all their documents, notes, time and activity. <strong>This cannot be undone.</strong></p>
+                        <label class="purge-password" for="purgePassword">Enter your password to confirm</label>
+                        <input id="purgePassword" type="password" name="password" required autocomplete="current-password" @error('password') aria-invalid="true" aria-describedby="purgePasswordError" @enderror>
+                        @error('password')<p class="purge-error" id="purgePasswordError" role="alert">{{ $message }}</p>@enderror
+                    </div>
+                </div>
+                <div class="confirm-dialog-actions">
+                    <button type="button" class="btn" data-purge-cancel>Cancel</button>
+                    <button type="submit" class="btn primary danger">Delete permanently</button>
+                </div>
+            </form>
+        </dialog>
+        <script>
+            (() => {
+                const dialog = document.getElementById('purgeCaseDialog');
+                const open = () => { dialog.showModal(); dialog.querySelector('#purgePassword').focus(); };
+                document.querySelector('[data-purge-open]').addEventListener('click', open);
+                dialog.querySelector('[data-purge-cancel]').addEventListener('click', () => dialog.close());
+                dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+                dialog.querySelector('form').addEventListener('submit', (e) => { e.submitter && (e.submitter.disabled = true); });
+                if (dialog.hasAttribute('data-open-on-load')) open();
+            })();
+        </script>
+    @endif
 @endif
 @if($module === 'cases')
     <div class="crumb">Case Management / Medical Cases / Current Case</div>

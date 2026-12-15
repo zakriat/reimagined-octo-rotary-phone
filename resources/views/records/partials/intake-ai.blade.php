@@ -173,7 +173,10 @@
             filled++;
             if (el.closest('[data-ai-extra]')) extraFilled = true;
         }
-        if (extraFilled) form.querySelector('[data-ai-extra]')?.setAttribute('open', '');
+        if (extraFilled) {
+            form.querySelector('[data-ai-extra]')?.setAttribute('open', '');
+            form.querySelector('[data-ai-extra-notice]')?.removeAttribute('hidden');
+        }
         if (r.token) form.querySelector('[data-intake-token]').value = r.token;
         form.querySelector('[data-intake-ai]').value = r.ai ? '1' : '';
 

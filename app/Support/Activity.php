@@ -31,7 +31,7 @@ class Activity
         'client_name' => 'Client name', 'ip_reference' => 'IP reference', 'medical_ref_no' => 'Medical ref no', 'date_of_birth' => 'Date of birth',
         'accident_date' => 'Accident date', 'instructing_party' => 'Instructing party', 'case_id' => 'Linked medical case', 'amount' => 'Invoice amount',
         'due_date' => 'Payment due', 'scheduled_at' => 'Diagnostic date', 'starts_at' => 'Appointment', 'client_email' => 'Client email',
-        'report_type' => 'Report type', 'rehab_treatment' => 'Rehab treatment', 'diagnostic_type' => 'Diagnostic type', 'sessions' => 'Sessions',
+        'report_type' => 'Report type', 'report_type_other' => 'Report type (other)', 'expertise_required' => 'Report / expertise required', 'service_area_other' => 'Service area (other)', 'rehab_treatment' => 'Rehab treatment', 'diagnostic_type' => 'Diagnostic type', 'sessions' => 'Sessions',
         'past_medical_history' => 'Past medical history', 'gmc_number' => 'GMC number', 'sra_id' => 'SRA ID', 'postcode' => 'Postcode',
         'address_line_1' => 'Address line 1', 'address_line_2' => 'Address line 2', 'expert' => 'Medical expert', 'email' => 'Email',
     ];

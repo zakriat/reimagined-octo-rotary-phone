@@ -87,10 +87,10 @@ class CaseLettersTest extends TestCase
         $case = $this->fullCase();
         $html = $this->letter($case, 'appointment_letter_ip');
 
-        foreach (['Harris & Co Solicitors', '1 Law Street', 'Leeds LS1 1AA', 'Dear Sirs', 'Re: Jane Doe', 'Dr Amir Khan', '17th February 2026, Tuesday',
-            '17:00', 'Juniper Hill', 'Venue Type:', 'Expert Clinic', '£150.00'] as $text) {
+        foreach (['Harris & Co Solicitors', '1 Law Street', 'Leeds LS1 1AA', 'Dear Sirs', 'Re: Jane Doe', 'Dr Amir Khan', '17th February 2026, Tuesday at 5:00 PM', 'Juniper Hill', 'Venue Type:', 'Expert Clinic', '£150.00'] as $text) {
             $this->assertStringContainsString($text, $html);
         }
+        $this->assertStringNotContainsString('Tuesday &', $html);
         // Client Details / Appointment Details headings are black, not blue.
         $this->assertStringNotContainsString('#1e3a8a', $this->html($case, 'appointment_letter_ip'));
     }

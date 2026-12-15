@@ -20,6 +20,8 @@ return [
             'accident_type' => 'text',
             'party_type' => 'select:Solicitor,Insurer,Local authority,Individual / litigant in person,Other organisation',
             'service_area' => 'select:Medical report,Psychology / psychiatry,Diagnostics,Rehabilitation,Other expert service',
+            'service_area_other' => 'text',
+            'expertise_required' => 'text',
             'claim_number' => 'text',
             'venue' => 'text',
             'expert_scope' => 'textarea',

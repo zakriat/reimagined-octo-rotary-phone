@@ -330,13 +330,20 @@
                                 value="{{ old('case_type', $record->data['case_type'] ?? '') }}"></label>
                         <label>Service Area
                             @php($curService = old('service_area', $record->data['service_area'] ?? ''))
-                            <select name="service_area">
+                            <select name="service_area" data-other-toggle="#serviceAreaOther" data-other-value="Other expert service">
                                 <option value="">Select service</option>
                                 @foreach(['Medical report', 'Psychology / psychiatry', 'Diagnostics', 'Rehabilitation', 'Other expert service'] as $opt)
                                     <option value="{{ $opt }}" @selected($curService === $opt)>{{ $opt }}</option>
                                 @endforeach
                             </select>
                         </label>
+                        <label id="serviceAreaOther" @if($curService !== 'Other expert service') hidden @endif>Please Specify Service<input
+                                name="service_area_other" maxlength="255"
+                                value="{{ old('service_area_other', $record->data['service_area_other'] ?? '') }}"
+                                placeholder="Enter the service needed"></label>
+                        <label>Report / Expertise Required<input name="expertise_required" maxlength="255"
+                                value="{{ old('expertise_required', $record->data['expertise_required'] ?? '') }}"
+                                placeholder="Describe the report or expert discipline"></label>
                         <label>Claim / Case Number<input name="claim_number"
                                 value="{{ old('claim_number', $record->data['claim_number'] ?? '') }}"></label>
                         <label>Court / Venue<input name="venue"
@@ -451,8 +458,9 @@
                     <div class="field">
                         <label class="label" for="exp_appt_duration">Appointment Duration</label>
                         <select id="exp_appt_duration" name="appointment_duration">
+                            <option value="">Select Duration</option>
                             @foreach(['0.5 hour', '1 hour', '1.5 hours', '2 hours', '3 hours'] as $dur)
-                                <option value="{{ $dur }}" @selected(old('appointment_duration', $record->data['appointment_duration'] ?? '0.5 hour') === $dur)>{{ $dur }}</option>
+                                <option value="{{ $dur }}" @selected(old('appointment_duration', $record->data['appointment_duration'] ?? '') === $dur)>{{ $dur }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -673,12 +681,23 @@
     <div class="tab-pane" data-overview-pane="reports" hidden>
         @php($caseReports = $related->where('module', 'reports'))
         @php($latestReport = $caseReports->first())
-        @php($instructionsSent = old('instructions_sent', $record->data['instructions_sent'] ?? $latestReport?->data['instructions_sent'] ?? $record->data['instruction_date'] ?? ($record->created_at ? $record->created_at->format('d M Y') : '')))
-        @php($reportDue = old('report_due', $record->data['report_due'] ?? ($latestReport?->due_date ? $latestReport->due_date->format('d M Y') : ($record->due_date ? $record->due_date->format('d M Y') : ''))))
-        @php($reportReceived = old('report_received', $record->data['report_received'] ?? $latestReport?->data['report_received'] ?? ($latestReport && in_array($latestReport->status, ['Received', 'Approved', 'Sent'], true) ? ($latestReport->updated_at?->format('d M Y') ?? 'Received') : '')))
-        @php($reportSentToIp = old('report_sent_to_ip', $record->data['report_sent_to_ip'] ?? $latestReport?->data['report_sent_to_ip'] ?? ($latestReport && $latestReport->status === 'Sent' ? ($latestReport->updated_at?->format('d M Y') ?? 'Sent') : '')))
+        {{-- Only what the case itself holds goes in the fields. A date the report or the case could give is offered
+        under the field, so saving the case doesn't copy it in unasked. --}}
+        @php($instructionsSent = old('instructions_sent', $record->data['instructions_sent'] ?? $record->data['instruction_date'] ?? ''))
+        @php($reportDue = old('report_due', $record->data['report_due'] ?? ''))
+        @php($reportReceived = old('report_received', $record->data['report_received'] ?? ''))
+        @php($reportSentToIp = old('report_sent_to_ip', $record->data['report_sent_to_ip'] ?? ''))
+        @php($reportHints = [
+            'instructions_sent' => filled($latestReport?->data['instructions_sent'] ?? null) ? [$latestReport->data['instructions_sent'], 'the report'] : ($record->created_at ? [$record->created_at, 'the date the case was opened'] : null),
+            'report_due' => $latestReport?->due_date ? [$latestReport->due_date, 'the report'] : ($record->due_date ? [$record->due_date, 'the case deadline'] : null),
+            'report_received' => filled($latestReport?->data['report_received'] ?? null) ? [$latestReport->data['report_received'], 'the report']
+                : ($latestReport && in_array($latestReport->status, ['Received', 'Approved', 'Sent'], true) && $latestReport->updated_at ? [$latestReport->updated_at, 'the report'] : null),
+            'report_sent_to_ip' => filled($latestReport?->data['report_sent_to_ip'] ?? null) ? [$latestReport->data['report_sent_to_ip'], 'the report']
+                : ($latestReport?->status === 'Sent' && $latestReport->updated_at ? [$latestReport->updated_at, 'the report'] : null),
+        ])
         {{-- Older values were typed as free text (e.g. "11 Dec 2026"); date inputs need Y-m-d. --}}
         @php($toIsoDate = fn($value) => blank($value) ? '' : rescue(fn() => \Illuminate\Support\Carbon::parse($value)->toDateString(), '', false))
+        @php($reportHint = fn(string $key) => ['for' => $key, 'value' => $toIsoDate($reportHints[$key][0] ?? null), 'shown' => filled($reportHints[$key][0] ?? null) ? rescue(fn() => \Illuminate\Support\Carbon::parse($reportHints[$key][0])->format('d M Y'), '', false) : '', 'from' => $reportHints[$key][1] ?? ''])
         <section class="card">
             <div class="headrow">
                 <h2>Report Progress</h2>
@@ -692,6 +711,7 @@
                         value="{{ $toIsoDate($instructionsSent) }}">
                     @if(filled($instructionsSent) && $toIsoDate($instructionsSent) === '')<small>Previously recorded:
                     {{ $instructionsSent }}</small>@endif
+                    @if(blank($instructionsSent))@include('records.partials.derived-hint', $reportHint('instructions_sent'))@endif
                 </div>
                 <div class="field">
                     <label class="label" for="report_due">Report Due</label>
@@ -699,6 +719,7 @@
                         value="{{ $toIsoDate($reportDue) }}">
                     @if(filled($reportDue) && $toIsoDate($reportDue) === '')<small>Previously recorded:
                     {{ $reportDue }}</small>@endif
+                    @if(blank($reportDue))@include('records.partials.derived-hint', $reportHint('report_due'))@endif
                 </div>
                 <div class="field">
                     <label class="label" for="report_received">Report Received</label>
@@ -706,6 +727,7 @@
                         value="{{ $toIsoDate($reportReceived) }}">
                     @if(filled($reportReceived) && $toIsoDate($reportReceived) === '')<small>Previously recorded:
                     {{ $reportReceived }}</small>@endif
+                    @if(blank($reportReceived))@include('records.partials.derived-hint', $reportHint('report_received'))@endif
                 </div>
                 <div class="field">
                     <label class="label" for="report_sent_to_ip">Report Sent to Instructing Party</label>
@@ -713,6 +735,7 @@
                         value="{{ $toIsoDate($reportSentToIp) }}">
                     @if(filled($reportSentToIp) && $toIsoDate($reportSentToIp) === '')<small>Previously recorded:
                     {{ $reportSentToIp }}</small>@endif
+                    @if(blank($reportSentToIp))@include('records.partials.derived-hint', $reportHint('report_sent_to_ip'))@endif
                 </div>
                 <div class="field">
                     <label class="label" for="amendment_requested">Amended Addendum Part 35 Requested</label>
@@ -787,14 +810,16 @@
     </div>
 
     <div class="tab-pane" data-overview-pane="diagnostics" hidden>
-        @php($diagSource = old('diag_source_type', $record->data['diag_source_type'] ?? 'ml'))
+        {{-- ML is shown until someone picks; only a pick is saved. --}}
+        @php($diagSourceSaved = old('diag_source_type', $record->data['diag_source_type'] ?? ''))
+        @php($diagSource = $diagSourceSaved ?: 'ml')
         <section class="card">
             <div class="headrow">
                 <h2>Diagnostics Information</h2>
                 <span class="tag">{{ strtoupper($diagSource) }}</span>
             </div>
             <input form="caseOverviewEditForm" type="hidden" name="diag_source_type" id="diagSourceTypeInput"
-                value="{{ $diagSource }}">
+                value="{{ $diagSourceSaved }}">
             <div class="field" style="margin-bottom:6px;">
                 <div class="label">Diagnostics Type <em style="color:#CE524E;">*</em></div>
             </div>
@@ -942,14 +967,16 @@
     </div>
 
     <div class="tab-pane" data-overview-pane="rehab" hidden>
-        @php($rehabSource = old('rehab_source_type', $record->data['rehab_source_type'] ?? 'ml'))
+        {{-- ML is shown until someone picks; only a pick is saved. --}}
+        @php($rehabSourceSaved = old('rehab_source_type', $record->data['rehab_source_type'] ?? ''))
+        @php($rehabSource = $rehabSourceSaved ?: 'ml')
         <section class="card">
             <div class="headrow">
                 <h2>Rehabilitation Information</h2>
                 <span class="tag">{{ strtoupper($rehabSource) }}</span>
             </div>
             <input form="caseOverviewEditForm" type="hidden" name="rehab_source_type" id="rehabSourceTypeInput"
-                value="{{ $rehabSource }}">
+                value="{{ $rehabSourceSaved }}">
             <div class="field" style="margin-bottom:6px;">
                 <div class="label">Rehab Type <em style="color:#CE524E;">*</em></div>
             </div>
@@ -1113,10 +1140,11 @@
         @php($defaultPaymentsRec = $paidMinor > 0 ? '£ ' . number_format($paidMinor / 100, 2) : '')
         @php($defaultOutstanding = $totalInvoicedMinor > 0 ? '£ ' . number_format($outstandingMinor / 100, 2) : '')
         @php($defaultLastPayment = $primaryInvoice?->data['last_payment'] ?? ($paidMinor > 0 ? ($primaryInvoice?->updated_at?->format('d M Y') . ' · BACS') : ''))
-        @php($expertFeeVal = old('expert_fee', $record->data['expert_fee'] ?? $primaryInvoice?->data['expert_fee'] ?? ''))
-        @php($diagRehabVal = old('diag_rehab_cost', $record->data['diag_rehab_cost'] ?? $primaryInvoice?->data['diag_rehab_cost'] ?? ''))
-        @php($disbursementsVal = old('disbursements', $record->data['disbursements'] ?? $primaryInvoice?->data['disbursements'] ?? ''))
-        @php($computedCosts = ((float) preg_replace('/[^0-9.]/', '', (string) $expertFeeVal)) + ((float) preg_replace('/[^0-9.]/', '', (string) $diagRehabVal)) + ((float) preg_replace('/[^0-9.]/', '', (string) $disbursementsVal)))
+        @php($expertFeeVal = old('expert_fee', $record->data['expert_fee'] ?? ''))
+        @php($diagRehabVal = old('diag_rehab_cost', $record->data['diag_rehab_cost'] ?? ''))
+        @php($disbursementsVal = old('disbursements', $record->data['disbursements'] ?? ''))
+        @php($computedCosts = collect(['expert_fee', 'diag_rehab_cost', 'disbursements'])
+            ->sum(fn($key) => (float) preg_replace('/[^0-9.]/', '', (string) old($key, $record->data[$key] ?? $primaryInvoice?->data[$key] ?? ''))))
         <section class="card case-finance-card">
             <div class="headrow">
                 <div>
@@ -1131,12 +1159,19 @@
             fields below. --}}
             @php($finDate = fn($value) => (blank($value) || !preg_match('/\d{4}/', (string) $value)) ? '' : rescue(fn() => \Illuminate\Support\Carbon::parse($value)->toDateString(), '', false))
             @php($finMoney = fn($value) => blank($value) || !is_numeric($n = preg_replace('/[^0-9.\-]/', '', (string) $value)) ? '' : number_format((float) $n, 2, '.', ''))
+            {{-- The fields hold only what the case has. A figure from the invoice, or a sum, is offered under the field
+            (see derived-hint), so saving the case doesn't copy it in unasked. --}}
             @php($finVal = fn(string $key, $default = '') => old($key, $record->data[$key] ?? $default))
+            @php($finHint = fn(string $key, $suggested, string $kind = 'text', string $from = 'the invoice') => blank($finVal($key)) ? match ($kind) {
+                'money' => ['for' => $key, 'value' => $v = $finMoney($suggested), 'shown' => $v === '' ? '' : '£'.number_format((float) $v, 2), 'from' => $from],
+                'date' => ['for' => $key, 'value' => $v = $finDate($suggested), 'shown' => $v === '' ? '' : \Illuminate\Support\Carbon::parse($v)->format('d M Y'), 'from' => $from],
+                default => ['for' => $key, 'value' => (string) $suggested, 'shown' => (string) $suggested, 'from' => $from],
+            } : ['for' => $key, 'value' => ''])
             @php([$legacyInvDate, $legacyDueDate] = array_pad(array_map('trim', explode('/', (string) ($record->data['invoice_date_due'] ?? ''), 2)), 2, ''))
-            @php([$legacyPayDate, $legacyPayMethod] = array_pad(array_map('trim', preg_split('/[·,]/u', (string) ($record->data['last_payment'] ?? $defaultLastPayment), 2)), 2, ''))
-            @php($legacyExpertInvoice = (string) ($record->data['expert_invoice'] ?? $primaryInvoice?->data['expert_invoice'] ?? ''))
+            @php([$legacyPayDate, $legacyPayMethod] = array_pad(array_map('trim', preg_split('/[·,]/u', (string) ($record->data['last_payment'] ?? ''), 2)), 2, ''))
+            @php($legacyExpertInvoice = (string) ($record->data['expert_invoice'] ?? ''))
             @php($legacyExpertInvoiceIsDate = $finDate($legacyExpertInvoice) !== '')
-            @php($curInvStatus = $finVal('invoice_status', $defaultInvStatus))
+            @php($curInvStatus = $finVal('invoice_status'))
             @php($curPayMethod = $finVal('last_payment_method', $legacyPayMethod))
             @php($paymentMethods = ['BACS', 'Card', 'Cheque', 'Cash', 'Other'])
                             <div class="finance-fields">
@@ -1146,58 +1181,68 @@
                                         <label class="label" for="fee_ex_vat">Report fee (ex VAT)</label>
                                         <span class="money-input"><span aria-hidden="true">£</span><input form="caseOverviewEditForm"
                                                 id="fee_ex_vat" name="fee_ex_vat" type="number" step="0.01" min="0"
-                                                value="{{ $finMoney($finVal('fee_ex_vat', $defaultFeeExVat)) }}" placeholder="—"></span>
+                                                value="{{ $finMoney($finVal('fee_ex_vat')) }}" placeholder="—"></span>
+                                        @include('records.partials.derived-hint', $finHint('fee_ex_vat', $defaultFeeExVat, 'money'))
                                     </div>
                                     <div class="field">
                                         <label class="label" for="vat_rate_amount">VAT rate and amount</label>
                                         <input form="caseOverviewEditForm" id="vat_rate_amount" name="vat_rate_amount" type="text"
-                                            value="{{ $finVal('vat_rate_amount', $defaultVat) }}" placeholder="—">
+                                            value="{{ $finVal('vat_rate_amount') }}" placeholder="—">
+                                        @include('records.partials.derived-hint', $finHint('vat_rate_amount', $defaultVat))
                                     </div>
                                     <div class="field">
                                         <label class="label" for="invoice_total_inc_vat">Invoice total (inc VAT)</label>
                                         <span class="money-input"><span aria-hidden="true">£</span><input form="caseOverviewEditForm"
                                                 id="invoice_total_inc_vat" name="invoice_total_inc_vat" type="number" step="0.01"
-                                                min="0" value="{{ $finMoney($finVal('invoice_total_inc_vat', $defaultInvTotal)) }}"
+                                                min="0" value="{{ $finMoney($finVal('invoice_total_inc_vat')) }}"
                                                 placeholder="—"></span>
+                                        @include('records.partials.derived-hint', $finHint('invoice_total_inc_vat', $defaultInvTotal, 'money'))
                                     </div>
                                     <div class="field">
                                         <label class="label" for="invoice_number">Invoice number</label>
                                         <input form="caseOverviewEditForm" id="invoice_number" name="invoice_number" type="text"
-                                            value="{{ $finVal('invoice_number', $defaultInvNumber) }}" placeholder="Not issued">
+                                            value="{{ $finVal('invoice_number') }}" placeholder="Not issued">
+                                        @include('records.partials.derived-hint', $finHint('invoice_number', $defaultInvNumber))
                                     </div>
                                     <div class="field">
                                         <label class="label" for="invoice_date">Invoice date / due date</label>
                                         <span class="field-pair">
                                             <input form="caseOverviewEditForm" id="invoice_date" name="invoice_date" type="date"
                                                 aria-label="Invoice date"
-                                                value="{{ $finDate($finVal('invoice_date', $legacyInvDate ?: $primaryInvoice?->data['invoice_date'] ?? $primaryInvoice?->created_at)) }}">
+                                                value="{{ $finDate($finVal('invoice_date', $legacyInvDate)) }}">
                                             <input form="caseOverviewEditForm" id="invoice_due_date" name="invoice_due_date" type="date"
                                                 aria-label="Invoice due date"
-                                                value="{{ $finDate($finVal('invoice_due_date', $legacyDueDate ?: $primaryInvoice?->due_date)) }}">
+                                                value="{{ $finDate($finVal('invoice_due_date', $legacyDueDate)) }}">
                                         </span>
+                                        @include('records.partials.derived-hint', $finHint('invoice_date', blank($legacyInvDate) ? ($primaryInvoice?->data['invoice_date'] ?? $primaryInvoice?->created_at) : null, 'date', 'the invoice (date)'))
+                                        @include('records.partials.derived-hint', $finHint('invoice_due_date', blank($legacyDueDate) ? $primaryInvoice?->due_date : null, 'date', 'the invoice (due)'))
                                     </div>
                                     <div class="field">
                                         <label class="label" for="invoice_status">Invoice status</label>
                                         <select form="caseOverviewEditForm" id="invoice_status" name="invoice_status">
+                                            <option value="">—</option>
                                             @foreach(['Draft', 'Issued', 'Paid', 'Void'] as $opt)
                                                 <option value="{{ $opt }}" @selected(strcasecmp((string) $curInvStatus, $opt) === 0)>
                                                     {{ $opt }}</option>
                                             @endforeach
                                         </select>
+                                        @include('records.partials.derived-hint', $finHint('invoice_status', $defaultInvStatus))
                                     </div>
                                     <div class="field">
                                         <label class="label" for="payments_received">Payments received</label>
                                         <span class="money-input"><span aria-hidden="true">£</span><input form="caseOverviewEditForm"
                                                 id="payments_received" name="payments_received" type="number" step="0.01" min="0"
-                                                value="{{ $finMoney($finVal('payments_received', $defaultPaymentsRec)) }}"
+                                                value="{{ $finMoney($finVal('payments_received')) }}"
                                                 placeholder="—"></span>
+                                        @include('records.partials.derived-hint', $finHint('payments_received', $defaultPaymentsRec, 'money'))
                                     </div>
                                     <div class="field">
                                         <label class="label" for="outstanding_balance">Outstanding balance</label>
                                         <span class="money-input"><span aria-hidden="true">£</span><input form="caseOverviewEditForm"
                                                 id="outstanding_balance" name="outstanding_balance" type="number" step="0.01" min="0"
-                                                value="{{ $finMoney($finVal('outstanding_balance', $defaultOutstanding)) }}"
+                                                value="{{ $finMoney($finVal('outstanding_balance')) }}"
                                                 placeholder="—"></span>
+                                        @include('records.partials.derived-hint', $finHint('outstanding_balance', $defaultOutstanding, 'money'))
                                     </div>
                                     <div class="field">
                                         <label class="label" for="last_payment_date">Last payment date / method</label>
@@ -1214,6 +1259,7 @@
                                                 @endforeach
                                             </select>
                                         </span>
+                                        @include('records.partials.derived-hint', $finHint('last_payment_date', blank($legacyPayDate) ? trim(preg_split('/[·,]/u', (string) $defaultLastPayment)[0]) : null, 'date'))
                                     </div>
                                 </div>
                             </div>
@@ -1226,6 +1272,7 @@
                                         <span class="money-input"><span aria-hidden="true">£</span><input form="caseOverviewEditForm"
                                                 id="expert_fee" name="expert_fee" type="number" step="0.01" min="0"
                                                 value="{{ $finMoney($expertFeeVal) }}" placeholder="—"></span>
+                                        @include('records.partials.derived-hint', $finHint('expert_fee', $primaryInvoice?->data['expert_fee'] ?? '', 'money'))
                                     </div>
                                     <div class="field">
                                         <label class="label" for="expert_invoice">Expert invoice number / date</label>
@@ -1256,19 +1303,22 @@
                                         <span class="money-input"><span aria-hidden="true">£</span><input form="caseOverviewEditForm"
                                                 id="diag_rehab_cost" name="diag_rehab_cost" type="number" step="0.01" min="0"
                                                 value="{{ $finMoney($diagRehabVal) }}" placeholder="—"></span>
+                                        @include('records.partials.derived-hint', $finHint('diag_rehab_cost', $primaryInvoice?->data['diag_rehab_cost'] ?? '', 'money'))
                                     </div>
                                     <div class="field">
                                         <label class="label" for="disbursements">Travel and other disbursements</label>
                                         <span class="money-input"><span aria-hidden="true">£</span><input form="caseOverviewEditForm"
                                                 id="disbursements" name="disbursements" type="number" step="0.01" min="0"
                                                 value="{{ $finMoney($disbursementsVal) }}" placeholder="—"></span>
+                                        @include('records.partials.derived-hint', $finHint('disbursements', $primaryInvoice?->data['disbursements'] ?? '', 'money'))
                                     </div>
                                     <div class="field">
                                         <label class="label" for="total_case_costs">Total case costs</label>
                                         <span class="money-input"><span aria-hidden="true">£</span><input form="caseOverviewEditForm"
                                                 id="total_case_costs" name="total_case_costs" type="number" step="0.01" min="0"
-                                                value="{{ $finMoney($finVal('total_case_costs', $computedCosts > 0 ? $computedCosts : '')) }}"
+                                                value="{{ $finMoney($finVal('total_case_costs')) }}"
                                                 placeholder="—"></span>
+                                        @include('records.partials.derived-hint', $finHint('total_case_costs', $computedCosts > 0 ? $computedCosts : '', 'money', 'the costs above'))
                                     </div>
                                 </div>
                             </div>
@@ -1280,26 +1330,30 @@
                                         <label class="label" for="case_contribution">Case contribution before overhead</label>
                                         <span class="money-input"><span aria-hidden="true">£</span><input form="caseOverviewEditForm"
                                                 id="case_contribution" name="case_contribution" type="number" step="0.01"
-                                                value="{{ $finMoney($finVal('case_contribution', $totalInvoicedMinor > 0 ? ($totalInvoicedMinor / 100) - $computedCosts : '')) }}"
+                                                value="{{ $finMoney($finVal('case_contribution')) }}"
                                                 placeholder="—"></span>
+                                        @include('records.partials.derived-hint', $finHint('case_contribution', $totalInvoicedMinor > 0 ? ($totalInvoicedMinor / 100) - $computedCosts : '', 'money', 'invoiced less costs'))
                                     </div>
                                     <div class="field">
                                         <label class="label" for="xero_ref">Xero contact / invoice reference</label>
                                         <input form="caseOverviewEditForm" id="xero_ref" name="xero_ref" type="text"
-                                            value="{{ $finVal('xero_ref', $primaryInvoice?->data['xero_ref'] ?? '') }}"
+                                            value="{{ $finVal('xero_ref') }}"
                                             placeholder="Not linked">
+                                        @include('records.partials.derived-hint', $finHint('xero_ref', $primaryInvoice?->data['xero_ref'] ?? ''))
                                     </div>
                                     <div class="field">
                                         <label class="label" for="last_reconciliation">Last reconciliation</label>
                                         <input form="caseOverviewEditForm" id="last_reconciliation" name="last_reconciliation"
                                             type="date"
-                                            value="{{ $finDate($finVal('last_reconciliation', $primaryInvoice?->data['last_reconciliation'] ?? '')) }}">
+                                            value="{{ $finDate($finVal('last_reconciliation')) }}">
+                                        @include('records.partials.derived-hint', $finHint('last_reconciliation', $primaryInvoice?->data['last_reconciliation'] ?? '', 'date'))
                                     </div>
                                     <div class="field">
                                         <label class="label" for="finance_notes">Finance notes</label>
                                         <input form="caseOverviewEditForm" id="finance_notes" name="finance_notes" type="text"
-                                            value="{{ $finVal('finance_notes', $primaryInvoice?->data['notes'] ?? '') }}"
+                                            value="{{ $finVal('finance_notes') }}"
                                             placeholder="—">
+                                        @include('records.partials.derived-hint', $finHint('finance_notes', $primaryInvoice?->data['notes'] ?? ''))
                                     </div>
                                 </div>
                             </div>
@@ -1549,6 +1603,20 @@
                             noteToggle?.setAttribute('aria-expanded', 'false');
                         });
 
+                        // "Use" under a field puts the offered value in it; it is saved with the case from then on.
+                        document.addEventListener('click', (e) => {
+                            const btn = e.target.closest('[data-derived-fill]');
+                            const field = btn && document.getElementById(btn.dataset.derivedFill);
+                            if (!field) return;
+                            const value = btn.dataset.derivedValue;
+                            if (field.tagName === 'SELECT' && ![...field.options].some((o) => o.value === value)) field.add(new Option(value, value));
+                            field.value = value;
+                            field.dispatchEvent(new Event('input', { bubbles: true }));
+                            field.dispatchEvent(new Event('change', { bubbles: true }));
+                            btn.closest('.derived-hint')?.remove();
+                            field.focus();
+                        });
+
                         document.querySelectorAll('[data-source-toggle]').forEach((btn) => {
                             btn.addEventListener('click', () => {
                                 const group = btn.dataset.sourceToggle;
@@ -1687,7 +1755,7 @@
 
                     <label>
                         Service area <em>*</em>
-                        <select name="service_area" required>
+                        <select name="service_area" required data-other-toggle="#instructionServiceOther" data-other-value="Other expert service">
                             <option value="">Select service</option>
                             @foreach(['Medical report', 'Psychology / psychiatry', 'Diagnostics', 'Rehabilitation', 'Other expert service'] as $opt)
                                 <option value="{{ $opt }}" @selected(old('service_area') === $opt)>{{ $opt }}</option>
@@ -1695,9 +1763,15 @@
                         </select>
                     </label>
 
+                    <label id="instructionServiceOther" @if(old('service_area') !== 'Other expert service') hidden @endif>
+                        Please specify service
+                        <input name="service_area_other" maxlength="255" value="{{ old('service_area_other') }}"
+                            placeholder="Enter the service needed">
+                    </label>
+
                     <label>
                         Report / expertise required <em>*</em>
-                        <input name="report_type" required value="{{ old('report_type') }}"
+                        <input name="expertise_required" required maxlength="255" value="{{ old('expertise_required') }}"
                             placeholder="Describe the report or expert discipline">
                     </label>
 

@@ -18,6 +18,16 @@ class IntakeFields
 
     public const DATES = ['date_of_birth', 'accident_date', 'due_date', 'instructions_received'];
 
+    /** Case fields in New Instructions' "More client and instruction details" section. */
+    public const EXTRA = ['client_title', 'date_of_birth', 'address', 'city', 'county', 'postcode', 'landline', 'client_profession',
+        'accident_type', 'report_type', 'report_type_other', 'file_handler', 'file_handler_email', 'instructions_received', 'notes'];
+
+    /** The case form's Report Type list, without "Other". */
+    public static function reportTypes(): array
+    {
+        return array_values(array_diff(config('crm_lists.report_types', []), ['Other']));
+    }
+
     /** key => [what to look for, allowed values or null, max length] */
     public static function all(): array
     {
@@ -44,7 +54,8 @@ class IntakeFields
             'client_profession' => ['Client’s job or occupation', null, 255],
             'case_type' => ['Sector of the matter', self::SECTORS, 40],
             'service_area' => ['Service needed: Medical report (GP, orthopaedic, A&E…), Psychology / psychiatry, Diagnostics (MRI, X-ray, scans), Rehabilitation (physio, therapy), or Other expert service', self::SERVICE_AREAS, 40],
-            'report_type' => ['The report or expert discipline asked for, e.g. “Orthopaedic report”', null, 255],
+            'report_type' => ['Report type, only if one of the listed specialties clearly matches the report asked for', self::reportTypes(), 60],
+            'expertise_required' => ['The report or expert discipline asked for, in the instruction’s own words, e.g. “Orthopaedic report”', null, 255],
             'claim_number' => ['Court claim or case number', null, 255],
             'venue' => ['Court or hearing venue', null, 255],
             'accident_date' => ['Date of the accident or incident, YYYY-MM-DD', null, 10],
@@ -52,6 +63,7 @@ class IntakeFields
             'due_date' => ['Deadline for the report, YYYY-MM-DD', null, 10],
             'instructions_received' => ['Date of the instruction letter or email, YYYY-MM-DD', null, 10],
             'expert' => ['Name of a medical expert the instructions ask for, if any', null, 255],
+            'notes' => ['Case history: the client’s injuries, symptoms, treatment to date and current complaints, as stated in the documents. Short factual notes in professional English, no diagnosis or opinion. Null if the documents give no medical details', null, 3000],
             'expert_scope' => ['Questions or scope the expert must address, briefly', null, 3000],
             'matter_summary' => ['One to three neutral sentences describing the matter', null, 1000],
         ];

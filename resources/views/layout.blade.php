@@ -395,12 +395,13 @@
     @yield('content')
 @endauth
 <script>
-// Dropdowns with an "Other" option: show the "Please specify" box only when Other is chosen.
+// Dropdowns with an "Other" option: show the "Please specify" box only when Other is chosen
+// (data-other-value names the option when it isn't called "Other").
 document.querySelectorAll('select[data-other-toggle]').forEach((sel) => {
     const target = document.querySelector(sel.dataset.otherToggle);
     const sync = () => {
         if (!target) return;
-        target.hidden = sel.value !== 'Other';
+        target.hidden = sel.value !== (sel.dataset.otherValue || 'Other');
         if (!target.hidden && document.activeElement === sel) target.querySelector('input')?.focus();
     };
     sel.addEventListener('change', sync);

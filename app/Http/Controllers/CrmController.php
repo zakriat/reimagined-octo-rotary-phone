@@ -450,6 +450,12 @@ class CrmController extends Controller
         $def = $this->definition($r, $module);
         $this->mayEdit($r, $module);
         $record = $id ? $this->record($module, $id) : new CrmRecord;
+        if ($module === 'cases' && ! $record->exists && $r->input('save_extra_details') === '0') {
+            // New Instructions: "Save these details" was unticked, so that section is left out.
+            foreach (\App\Services\Intake\IntakeFields::EXTRA as $key) {
+                $r->request->remove($key);
+            }
+        }
         if ($module === 'contacts') {
             if ($record->exists) {
                 $this->contactGate($r, $record->data['type'] ?? null, 'edit');
@@ -885,6 +891,45 @@ class CrmController extends Controller
         });
 
         return redirect('/records/'.$module.'/'.$record->id)->with('success', ($record->reference ?: $record->title).' restored.');
+    }
+
+    /**
+     * Delete an archived case for good: the case, every record linked to it, their documents (and files), notes,
+     * time, messages and activity. Super Admin only, and only after re-entering their password. A case whose
+     * invoice is in Xero is kept, because deleting it here would leave the invoice in Xero.
+     */
+    public function deletePermanently(Request $r, int $id)
+    {
+        abort_unless($r->user()->role === 'admin', 403, 'Only a Super Admin can delete a case permanently.');
+        $case = CrmRecord::onlyArchived()->where('module', 'cases')->findOrFail($id);
+        $r->validate(['password' => 'required|current_password'], [
+            'password.required' => 'Enter your password to delete this case permanently.',
+            'password.current_password' => 'That password is not correct. Nothing was deleted.',
+        ]);
+
+        $linked = CrmRecord::withArchived()->where('case_id', $case->id)->get();
+        if ($linked->contains(fn ($rec) => $rec->module === 'invoices' && ! empty($rec->data['xero_invoice_id']))) {
+            return back()->withErrors(['password' => 'This case has an invoice in Xero, so it was not deleted. Void or delete the invoice in Xero first.']);
+        }
+
+        $ids = $linked->pluck('id')->push($case->id)->all();
+        $name = \App\Support\Activity::name($case);
+        $files = DB::table('documents')->whereIn('case_id', $ids)->pluck('path')->all();
+
+        DB::transaction(function () use ($r, $ids, $case, $name) {
+            DB::table('audit_events')->whereIn('record_id', $ids)->delete();
+            // Notes, documents, time, messages and portal access go with their records (cascade).
+            CrmRecord::withArchived()->whereIn('id', array_diff($ids, [$case->id]))->delete();
+            CrmRecord::withArchived()->whereKey($case->id)->delete();
+            $this->audit($r, 'Permanently deleted '.$name);
+        });
+        foreach ($files as $path) {
+            Storage::disk('local')->delete($path);
+        }
+
+        $count = count($ids) - 1;
+
+        return redirect('/records/cases?archived=1')->with('success', ($case->reference ?: $case->title).($count ? " and {$count} linked ".($count === 1 ? 'record was' : 'records were') : ' was').' deleted permanently.');
     }
 
     private function label(string $module): string

@@ -141,6 +141,8 @@
                 const src = document.querySelector(sel);
                 const dst = form.querySelector(`[data-appt-field="${field}"]`);
                 if (!src || !dst) return;
+                // No duration on the case yet: keep the pop-up's own default (0.5 hour).
+                if (dst.tagName === 'SELECT' && !src.value) { dst.value = [...dst.options].find((o) => o.defaultSelected)?.value ?? dst.value; return; }
                 if (dst.tagName === 'SELECT' && src.value && ![...dst.options].some((o) => o.value === src.value)) dst.add(new Option(src.value, src.value));
                 dst.value = src.value;
             });
