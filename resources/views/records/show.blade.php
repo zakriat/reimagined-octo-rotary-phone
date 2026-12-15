@@ -182,6 +182,7 @@
             </div>
         </section>
 
+        @include('records.partials.activity')
     </div>
 
     <script>
@@ -331,14 +332,7 @@
             </section>
         @endif
 
-        <section class="route-card">
-            <div class="headrow"><h2>Activity History</h2></div>
-            @forelse($events as $event)
-                <p style="font-size:12.5px; margin:6px 0;">{{ $event->action }} · {{ $event->name ?? 'System' }} · {{ \Carbon\Carbon::parse($event->created_at)->format('d M Y H:i') }}</p>
-            @empty
-                <p style="color:#687787;font-size:12px;">No activity recorded.</p>
-            @endforelse
-        </section>
+        @include('records.partials.activity')
     </div>
 @endif
 @endsection

@@ -190,25 +190,36 @@
                 </div>
                 <span class="activity-period">RECENT</span>
             </div>
-            @forelse($latestActivity as $act)
-                <div class="dashboard-state">
-                    <div style="flex:1;">
-                        <strong>
-                            @if($act->record_module && $act->record_id && auth()->user()->canAccess($act->record_module))
-                                <a href="/records/{{ $act->record_module }}/{{ $act->record_id }}">{{ $act->action }}@if($act->record_ref) · {{ $act->record_ref }}@elseif($act->record_title) · {{ $act->record_title }}@endif</a>
-                            @else
-                                {{ $act->action }}@if($act->record_ref) · {{ $act->record_ref }}@elseif($act->record_title) · {{ $act->record_title }}@endif
-                            @endif
-                        </strong>
-                        <small>{{ $act->user_name ?? 'System' }} · {{ \Carbon\Carbon::parse($act->created_at)->format('d M Y H:i') }}</small>
-                    </div>
-                </div>
-            @empty
+            @if($latestActivity->isNotEmpty())
+                <ol class="activity-list activity-feed">
+                    @foreach($latestActivity as $act)
+                        @php($actKind = \App\Support\Activity::kind($act->action))
+                        @php($actTitle = \App\Support\Activity::title($act->action, $act->changes ?? null))
+                        @php($actRecord = $act->record_ref ?: $act->record_title)
+                        @php($actAt = \Carbon\Carbon::parse($act->created_at))
+                        @php($actLink = $act->record_module && $act->record_id && auth()->user()->canAccess($act->record_module) ? '/records/'.$act->record_module.'/'.$act->record_id : null)
+                        @php($actUser = $act->user_name ?? 'System')
+                        <li class="activity-item activity-{{ $actKind }}">
+                            @include('records.partials.activity-icon', ['kind' => $actKind])
+                            <div class="activity-body">
+                                <p class="activity-title">
+                                    @if($actLink)<a href="{{ $actLink }}">{{ $actTitle }}</a>@else{{ $actTitle }}@endif
+                                    @if($actRecord && ! str_contains($actTitle, $actRecord))<span class="activity-ref">{{ $actRecord }}</span>@endif
+                                </p>
+                                <p class="activity-meta">
+                                    <span class="activity-avatar">{{ \App\Support\Activity::initials($actUser) ?: '•' }}</span>
+                                    <span>{{ $actUser }}, <time datetime="{{ $actAt->toIso8601String() }}" title="{{ $actAt->format('d M Y, H:i') }}">{{ $actAt->isToday() ? $actAt->format('H:i') : ($actAt->isYesterday() ? 'yesterday '.$actAt->format('H:i') : $actAt->format('j M, H:i')) }}</time></span>
+                                </p>
+                            </div>
+                        </li>
+                    @endforeach
+                </ol>
+            @else
                 <div class="dashboard-state">
                     <span class="dashboard-state-icon activity-state-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#eff5fb" stroke="#6f8cab" stroke-width="1.5"/><path d="M12 7v5l3.5 2" fill="none" stroke="#456b97" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
                     <span><strong>No recent activity</strong><small>Case updates will appear here as work progresses.</small></span>
                 </div>
-            @endforelse
+            @endif
         </section>
     </div>
 

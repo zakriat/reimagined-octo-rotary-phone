@@ -1780,6 +1780,7 @@
                         {{ old('reference', $record->reference ?: $suggestedRef) }}</span>
                     @if($record->exists)
                         @include('records.partials.case-timer')
+                        <a class="btn primary" href="/records/diagnostics/{{ $record->id }}">View Case</a>
                     @endif
                 </div>
             </div>
@@ -1948,6 +1949,7 @@
                         {{ old('reference', $record->reference ?: $suggestedRef) }}</span>
                     @if($record->exists)
                         @include('records.partials.case-timer')
+                        <a class="btn primary" href="/records/rehab/{{ $record->id }}">View Case</a>
                     @endif
                 </div>
             </div>

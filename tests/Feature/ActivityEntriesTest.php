@@ -53,7 +53,7 @@ class ActivityEntriesTest extends TestCase
         $this->post('/records/diagnostics', ['client_name' => 'Sailab Sori', 'status' => 'New'])->assertSessionHasNoErrors();
         $dx = CrmRecord::where('module', 'diagnostics')->sole();
         $this->get('/records/diagnostics/'.$dx->id)->assertOk()
-            ->assertSee('Created Diagnostic DX1001 · Sana Malik · '.now()->format('d M Y'), false);
+            ->assertSeeInOrder(['Today', 'Created Diagnostic DX1001', 'Sana Malik', now()->format('H:i')]);
     }
 
     public function test_medical_case_and_contact_labels(): void

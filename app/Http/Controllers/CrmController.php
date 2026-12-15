@@ -56,11 +56,12 @@ class CrmController extends Controller
         return CrmRecord::query()->when($withArchived, fn ($q) => $q->withArchived())->where('module', $module)->findOrFail($id);
     }
 
-    private function audit(Request $r, string $action, ?int $id = null): void
+    private function audit(Request $r, string $action, ?int $id = null, ?array $changes = null): void
     {
         DB::table('audit_events')->insert([
             'user_id' => $r->user()->id,
             'action' => $action,
+            'changes' => $changes ? json_encode($changes) : null,
             'record_id' => $id,
             'created_at' => now(),
         ]);
@@ -603,9 +604,10 @@ class CrmController extends Controller
                     }
                 }
             }
-            $entry = $wasNew ? \App\Support\Activity::created($record) : \App\Support\Activity::updated($module, $before, $data, $def['fields']);
+            $changes = $wasNew ? [] : \App\Support\Activity::changes($module, $before, $data, $def['fields']);
+            $entry = $wasNew ? \App\Support\Activity::created($record) : ($changes ? \App\Support\Activity::summary($changes) : null);
             if ($entry) {
-                $this->audit($r, $entry, $record->id);
+                $this->audit($r, $entry, $record->id, $changes);
             }
             $uploaded = array_filter([
                 $r->hasFile('document') && in_array($module, ['cases', 'diagnostics', 'rehab'], true) ? $r->file('document')->getClientOriginalName() : null,
@@ -794,6 +796,7 @@ class CrmController extends Controller
             ->where('record_id', $id)
             ->select('audit_events.*', 'users.name')
             ->latest('audit_events.created_at')
+            ->orderByDesc('audit_events.id')
             ->get();
         $timeEntries = DB::table('time_entries')
             ->leftJoin('users', 'users.id', '=', 'time_entries.user_id')
