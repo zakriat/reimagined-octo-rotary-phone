@@ -28,14 +28,30 @@ z<!DOCTYPE html>
             top: 0; left: 0; right: 0;
             width: 100%;
         }
-        .header img { width: 100%; display: block; }
-
         .footer {
             position: fixed;
             bottom: 0; left: 0; right: 0;
             width: 100%;
         }
-        .footer img { width: 100%; display: block; }
+        /*
+        | Letterhead in the new ML Doctors colours (navy #1c1d4f, teal #10766a), drawn as text and shapes
+        | so it prints sharply. Same heights as the old 3-H.jpg / 3-F.jpg pictures, so the letter doesn't move.
+        */
+        .header { height: 187pt; overflow: hidden; }
+        .footer { height: 154pt; overflow: hidden; }
+        .lh-tagline { position: absolute; top: 15pt; left: 0; right: 0; text-align: center; color: #1c1d4f;
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 13pt; letter-spacing: .2pt; }
+        .lh-tagline b { color: #10766a; font-weight: 700; padding: 0 3pt; }
+        .lh-logo { position: absolute; left: 16.7pt; top: 82pt; width: 238pt; height: auto; }
+        .lh-shapes-top { position: absolute; top: 0; right: 0; width: 77.4pt; height: 96.8pt; }
+        .lh-shapes-bottom { position: absolute; left: 0; bottom: 0; width: 88.4pt; height: 114.5pt; }
+        .lh-contact { position: absolute; top: 4pt; right: 21pt; margin: 0; padding: 0; list-style: none;
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 11pt; line-height: 1.25; color: #1c1d4f; }
+        .lh-contact li { display: flex; align-items: center; justify-content: flex-end; gap: 7pt; min-height: 21pt; margin-bottom: 6.5pt; text-align: right; }
+        .lh-contact svg { width: 21pt; height: 21pt; flex: none; }
+        .lh-company { position: absolute; left: 0; right: 0; bottom: 9pt; text-align: center; color: #1c1d4f;
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 10.5pt; }
+        .lh-company b { color: #10766a; padding: 0 3pt; }
 
         .content-wrapper {
             padding-top: 187pt;
@@ -121,12 +137,33 @@ z<!DOCTYPE html>
     @include('letters.partials.toolbar')
 
     <div class="header">
-        <img src="/images/3-H.jpg" alt="ML Doctors Header">
+        <div class="lh-tagline">Medico-legal Reports<b>|</b>Rehabilitation<b>|</b>Diagnostics</div>
+        <img class="lh-logo" src="/images/ml-doctors-logo.jpg" alt="ML Doctors – Medico-Legal Reporting">
+        <svg class="lh-shapes-top" viewBox="1230 0 184 230" aria-hidden="true">
+            <polygon points="1240,0 1390,0 1315,75" fill="#1c1d4f"/>
+            <polygon points="1390,108 1452,170 1390,232 1328,170" fill="#1c1d4f"/>
+            <polygon points="1305,-14 1367,48 1305,110 1243,48" fill="none" stroke="#10766a" stroke-width="6"/>
+            <polygon points="1400,50 1455,105 1400,160 1345,105" fill="none" stroke="#10766a" stroke-width="6"/>
+            <polygon points="1325,118 1377,170 1325,222 1273,170" fill="none" stroke="#10766a" stroke-width="6"/>
+        </svg>
     </div>
 
-
     <div class="footer">
-        <img src="/images/3-F.jpg" alt="ML Doctors Footer">
+        <svg class="lh-shapes-bottom" viewBox="0 90 210 272" aria-hidden="true">
+            <polygon points="0,98 120,215 85,250 0,165" fill="#10766a"/>
+            <polygon points="10,250 122,362 0,362 0,260" fill="#10766a"/>
+            <polygon points="105,300 167,362 43,362" fill="#10766a"/>
+            <polygon points="118,148 170,200 118,252 66,200" fill="none" stroke="#1c1d4f" stroke-width="6"/>
+            <polygon points="48,213 103,268 48,323 -7,268" fill="none" stroke="#1c1d4f" stroke-width="6"/>
+            <polygon points="138,263 200,325 138,387 76,325" fill="none" stroke="#1c1d4f" stroke-width="6"/>
+        </svg>
+        <ul class="lh-contact">
+            <li>www.mldoctors.com <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#10766a"/><g fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6.5"/><path d="M5.5 12h13M12 5.5c2 2 2.6 4.3 2.6 6.5s-.6 4.5-2.6 6.5M12 5.5c-2 2-2.6 4.3-2.6 6.5s.6 4.5 2.6 6.5"/></g></svg></li>
+            <li>info@mldoctors.com <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#10766a"/><g fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="7.5" width="13" height="9" rx="1.5"/><path d="m6 8.5 6 4.5 6-4.5"/></g></svg></li>
+            <li>0161 839 3703 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#10766a"/><g fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 6.5 7.6 6.6c-.8.1-1.3.8-1.1 1.6.9 4.4 4.9 8.4 9.3 9.3.8.2 1.5-.3 1.6-1.1l.1-1.6c0-.4-.2-.8-.6-.9l-2.1-.8c-.4-.1-.8 0-1 .3l-.6.8c-1.7-.8-3-2.1-3.8-3.8l.8-.6c.3-.2.4-.6.3-1L9.9 7c-.1-.3-.4-.5-.7-.5Z"/></g></svg></li>
+            <li>ML House, 9 North Street<br>Manchester, M8 8RE <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#10766a"/><g fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 18s-4.5-4.4-4.5-7.6a4.5 4.5 0 0 1 9 0C16.5 13.6 12 18 12 18Z"/><circle cx="12" cy="10.4" r="1.6"/></g></svg></li>
+        </ul>
+        <div class="lh-company">Company No. 06848520<b>|</b>Vat No. 971 4778 79<b>|</b>ICO No. ZA076190</div>
     </div>
 
     <div class="content-wrapper">

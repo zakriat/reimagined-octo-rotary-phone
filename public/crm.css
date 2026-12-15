@@ -959,7 +959,24 @@ input[readonly], input:disabled, select:disabled, textarea:disabled { background
   padding: clamp(28px, 4vw, 46px);
   color: #fff;
   background: linear-gradient(145deg, #080644 0%, #10174d 56%, #163e39 100%);
+  overflow: hidden;
 }
+/* Faint rings behind the text, as in the approved static design. */
+.login-brand-panel::after {
+  content: "";
+  position: absolute;
+  width: 330px;
+  height: 330px;
+  right: -180px;
+  top: 240px;
+  border: 1px solid #ffffff17;
+  border-radius: 50%;
+  box-shadow: 0 0 0 22px #ffffff08, 0 0 0 46px #ffffff06;
+  pointer-events: none;
+}
+.login-brand-panel > * { position: relative; z-index: 1; }
+.login-brand-footer { align-self: flex-start; margin-top: 20px; color: #cad4dfb8; font-size: 11px; letter-spacing: .04em; }
+.login-brand-footer span { padding: 0 5px; color: #a9cda9; }
 .login-brand-copy h1 { color: #fff !important; font-size: clamp(26px, 3vw, 38px); margin: 10px 0; }
 .login-brand-copy p { color: #e1e7ee; font-size: 14px; line-height: 1.6; max-width: 400px; margin: 0 auto; }
 .login-kicker { color: #b9d8c0; font-size: 11px; letter-spacing: .16em; font-weight: 700; }

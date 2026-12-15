@@ -1456,6 +1456,16 @@
                         const tabMemoryKey = 'caseTab:' + location.pathname.replace(/\/edit$/, '');
                         const tabButtons = document.querySelectorAll('[data-overview-tab]');
                         const panes = document.querySelectorAll('[data-overview-pane]');
+                        // The left menu highlights the section that matches the open tab.
+                        const tabMenus = {
+                            timeline: ['overview'], details: ['overview'], documents: ['overview'], client: ['clients'],
+                            expert: ['appointments', 'experts'], reports: ['reports'], diagnostics: ['diagnostics'],
+                            rehab: ['rehab'], financials: ['financials'],
+                        };
+                        const highlightMenu = (tab) => {
+                            const keys = tabMenus[tab] || ['overview'];
+                            document.querySelectorAll('aside [data-menu]').forEach((a) => a.classList.toggle('sel', keys.includes(a.dataset.menu)));
+                        };
                         tabButtons.forEach((btn) => {
                             btn.addEventListener('click', () => {
                                 const target = btn.dataset.overviewTab;
@@ -1467,6 +1477,7 @@
                                 panes.forEach((p) => {
                                     p.hidden = p.dataset.overviewPane !== target;
                                 });
+                                highlightMenu(target);
                                 const returnTab = document.querySelector('[data-return-tab]');
                                 if (returnTab) returnTab.value = target;
                                 // Keep the tab in the address so a reload stays on it, and remember it for this case

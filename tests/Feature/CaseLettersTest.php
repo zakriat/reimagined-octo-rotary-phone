@@ -56,8 +56,15 @@ class CaseLettersTest extends TestCase
     public function test_instruction_letter_to_medical_expert(): void
     {
         $case = $this->fullCase();
-        $this->assertStringContainsString('/images/3-H.jpg', $this->html($case, 'instructions_letter_me'));
-        $this->assertStringContainsString('/images/3-F.jpg', $this->html($case, 'instructions_letter_me'));
+        // The expert letter has the new navy/teal letterhead; the other letters still use the old pictures.
+        $me = $this->html($case, 'instructions_letter_me');
+        $this->assertStringContainsString('src="/images/ml-doctors-logo.jpg"', $me);
+        $this->assertStringNotContainsString('/images/3-H.jpg"', $me);
+        $this->assertStringNotContainsString('/images/3-F.jpg"', $me);
+        foreach (['www.mldoctors.com', 'info@mldoctors.com', '0161 839 3703', 'Manchester, M8 8RE', 'Company No. 06848520', 'ICO No. ZA076190'] as $line) {
+            $this->assertStringContainsString($line, $me);
+        }
+        $this->assertStringContainsString('/images/3-H.jpg', $this->html($case, 'appointment_letter_client'));
         $this->assertStringContainsString('<a href="/records/cases/'.$case->id.'/edit?tab=documents">← Back to Case</a>', $this->html($case, 'instructions_letter_me'));
         $html = $this->letter($case, 'instructions_letter_me');
 

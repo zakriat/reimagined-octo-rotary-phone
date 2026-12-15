@@ -8,7 +8,7 @@
             </div>
 
             <div class="login-logo-card">
-                <img src="/logo.webp" alt="ML Doctors — Medico-Legal Reporting">
+                <img src="/images/ml-doctors-logo.jpg" alt="ML Doctors — Medico-Legal Reporting">
             </div>
 
             <div class="login-contact-list">
@@ -43,4 +43,6 @@
                     <span><small>OFFICE</small><strong>ML House, 9 North Street, Manchester, M8 8RE</strong></span>
                 </div>
             </div>
+
+            <div class="login-brand-footer">ML Doctors Ltd <span>·</span> Manchester, UK</div>
         </div>

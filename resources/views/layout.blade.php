@@ -39,7 +39,7 @@
     </div>
 
     <a class="brand-card" href="/">
-        <img class="header-logo" src="/logo.webp" alt="{{ $company->name ?? 'ML Doctors' }}">
+        <img class="header-logo" src="/images/ml-doctors-logo.jpg" alt="{{ $company->name ?? 'ML Doctors' }}">
     </a>
 
     @if(auth()->user()->role !== 'client')
@@ -111,6 +111,19 @@
 
 <div class="app" id="app">
     <aside aria-label="Primary navigation">
+        {{-- Subtle 3D for the menu icons: a soft light from the top left and a small shadow underneath. --}}
+        <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+            <filter id="menuIcon3d" x="-25%" y="-25%" width="150%" height="160%" color-interpolation-filters="sRGB">
+                <feGaussianBlur in="SourceAlpha" stdDeviation="1.1" result="blur"/>
+                <feSpecularLighting in="blur" surfaceScale="2.2" specularConstant=".55" specularExponent="16" lighting-color="#ffffff" result="spec">
+                    <feDistantLight azimuth="225" elevation="48"/>
+                </feSpecularLighting>
+                <feComposite in="spec" in2="SourceAlpha" operator="in" result="shine"/>
+                <feComposite in="SourceGraphic" in2="shine" operator="arithmetic" k2="1" k3=".5" result="lit"/>
+                <feDropShadow in="lit" dx="0" dy="1.3" stdDeviation=".9" flood-color="#05014a" flood-opacity=".24"/>
+            </filter>
+        </svg>
+        <style>.motif svg, .feature-motif svg { filter: url(#menuIcon3d); overflow: visible; }</style>
         <div class="sidebrand">CASE MANAGEMENT</div>
 
         @if(auth()->user()->role !== 'client')
@@ -120,7 +133,7 @@
             </a>
 
             @if(auth()->user()->canAccess('cases'))
-                <a class="nav {{ request()->is('records/cases/*/edit') ? 'sel' : '' }}" href="{{ !empty($latestCaseId) ? '/records/cases/'.$latestCaseId.'/edit' : '/records/cases' }}">
+                <a class="nav {{ request()->is('records/cases/*/edit') ? 'sel' : '' }}" data-menu="overview" href="{{ !empty($latestCaseId) ? '/records/cases/'.$latestCaseId.'/edit' : '/records/cases' }}">
                     <span class="motif"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3.5 16s4.1-8.2 12.5-8.2 12.5 8.2 12.5 8.2-4.1 8.2-12.5 8.2S3.5 16 3.5 16Z" fill="#e8f1f5" stroke="#253246" stroke-width="2"/><circle cx="16" cy="16" r="5" fill="#CE524E" stroke="#253246" stroke-width="1.5"/><circle cx="16" cy="16" r="2" fill="#fff"/><circle cx="26" cy="6" r="3" fill="#e6bf59"/></svg></span>
                     OVERVIEW
                 </a>
@@ -145,21 +158,21 @@
             @endif
 
             @if(auth()->user()->canAccess('appointments'))
-                <a class="nav {{ request()->is('records/appointments*') ? 'sel' : '' }}" href="/records/appointments">
+                <a class="nav {{ request()->is('records/appointments*') ? 'sel' : '' }}" data-menu="appointments" href="/records/appointments">
                     <span class="motif"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="6" width="24" height="23" rx="4" fill="#72bed0" stroke="#111" stroke-width="2.2"/><path d="M4 12h24" stroke="#111" stroke-width="2"/><path d="M10 3v6M22 3v6" stroke="#111" stroke-width="2.5" stroke-linecap="round"/><rect x="9" y="16" width="5" height="5" rx="1" fill="#ffc72c" stroke="#111" stroke-width="1.5"/><rect x="18" y="16" width="5" height="5" rx="1" fill="#ef5269" stroke="#111" stroke-width="1.5"/></svg></span>
                     APPOINTMENTS
                 </a>
             @endif
 
             @if(auth()->user()->canAccess('reports'))
-                <a class="nav {{ request()->is('records/reports*') ? 'sel' : '' }}" href="/records/reports">
+                <a class="nav {{ request()->is('records/reports*') ? 'sel' : '' }}" data-menu="reports" href="/records/reports">
                     <span class="motif"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 3h13l6 6v20H7z" fill="#e8f5f8" stroke="#111" stroke-width="2.2" stroke-linejoin="round"/><path d="M20 3v7h6" fill="#ffc72c" stroke="#111" stroke-width="2" stroke-linejoin="round"/><path d="M11 15h11M11 19h11M11 23h7" stroke="#111" stroke-width="2" stroke-linecap="round"/><path d="M10 12h5" stroke="#ef5269" stroke-width="2.5" stroke-linecap="round"/></svg></span>
                     REPORTS
                 </a>
             @endif
 
             @if(auth()->user()->canAccess('invoices'))
-                <a class="nav {{ request()->is('financials') ? 'sel' : '' }}" href="/financials">
+                <a class="nav {{ request()->is('financials') ? 'sel' : '' }}" data-menu="financials" href="/financials">
                     <span class="motif"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 5h22v22H5z" rx="3" fill="#ffc72c" stroke="#111" stroke-width="2.2"/><path d="M5 11h22" stroke="#111" stroke-width="2"/><circle cx="11" cy="18" r="3" fill="#ef5269" stroke="#111" stroke-width="1.7"/><path d="M17 17h6M17 21h6" stroke="#111" stroke-width="2" stroke-linecap="round"/><path d="M8 27l2 3 2-3M20 27l2 3 2-3" fill="#72bed0" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
                     FINANCIALS
                 </a>
@@ -170,28 +183,28 @@
             @endif
 
             @if(auth()->user()->canContact('Expert'))
-                <a class="nav {{ request()->fullUrlIs('*type=Expert*') ? 'sel' : '' }}" href="/records/contacts?type=Expert">
+                <a class="nav {{ request()->fullUrlIs('*type=Expert*') ? 'sel' : '' }}" data-menu="experts" href="/records/contacts?type=Expert">
                     <span class="motif"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="10" r="5" fill="#ffc72c" stroke="#111" stroke-width="2"/><path d="M6 28c.5-6 4-9 10-9s9.5 3 10 9" fill="#72bed0" stroke="#111" stroke-width="2.2" stroke-linejoin="round"/><circle cx="23" cy="22" r="6" fill="#ef5269" stroke="#111" stroke-width="2"/><path d="M23 19v6M20 22h6" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span>
                     MEDICAL EXPERTS
                 </a>
             @endif
 
             @if(auth()->user()->canContact('Solicitor'))
-                <a class="nav {{ request()->fullUrlIs('*type=Solicitor*') ? 'sel' : '' }}" href="/records/contacts?type=Solicitor">
+                <a class="nav {{ request()->fullUrlIs('*type=Solicitor*') ? 'sel' : '' }}" data-menu="clients" href="/records/contacts?type=Solicitor">
                     <span class="motif"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="12" cy="11" r="5" fill="#ffc72c" stroke="#111" stroke-width="2"/><circle cx="22" cy="12" r="4" fill="#ef5269" stroke="#111" stroke-width="2"/><path d="M3 28c.5-6 3.5-9 9-9s8.5 3 9 9" fill="#72bed0" stroke="#111" stroke-width="2"/><path d="M19 21c5-2 9 1 10 6v1H20" fill="#8fcf8d" stroke="#111" stroke-width="2" stroke-linejoin="round"/></svg></span>
                     CLIENTS
                 </a>
             @endif
 
             @if(auth()->user()->canAccess('diagnostics'))
-                <a class="nav {{ request()->is('records/diagnostics*') ? 'sel' : '' }}" href="/records/diagnostics">
+                <a class="nav {{ request()->is('records/diagnostics*') ? 'sel' : '' }}" data-menu="diagnostics" href="/records/diagnostics">
                     <span class="motif"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="13" cy="13" r="8" fill="#72bed0" stroke="#111" stroke-width="2.2"/><path d="m19 19 8 8" stroke="#111" stroke-width="3" stroke-linecap="round"/><path d="M13 9v8M9 13h8" stroke="#ef5269" stroke-width="2.5" stroke-linecap="round"/></svg></span>
                     DIAGNOSTICS
                 </a>
             @endif
 
             @if(auth()->user()->canAccess('rehab'))
-                <a class="nav {{ request()->is('records/rehab*') ? 'sel' : '' }}" href="/records/rehab">
+                <a class="nav {{ request()->is('records/rehab*') ? 'sel' : '' }}" data-menu="rehab" href="/records/rehab">
                     <span class="motif"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 28S4 21 4 12c0-6 8-8 12-2 4-6 12-4 12 2 0 9-12 16-12 16Z" fill="#ef5269" stroke="#111" stroke-width="2.2" stroke-linejoin="round"/><path d="M7 17h5l2-4 4 8 2-4h5" fill="none" stroke="#ffc72c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
                     REHABILITATION
                 </a>

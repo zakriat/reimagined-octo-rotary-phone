@@ -75,4 +75,17 @@ class ReportTypeExpertiseTest extends TestCase
         $this->assertSame('Orthopaedic Surgeon', IntakeFields::clean(['report_type' => $f('Orthopaedic Surgeon')])['report_type']['value']);
         $this->assertNotContains('Other', IntakeFields::schema()['properties']['fields']['properties']['report_type']['properties']['value']['enum']);
     }
+
+    public function test_case_tabs_highlight_the_matching_menu_item(): void
+    {
+        $case = CrmRecord::create(['module' => 'cases', 'reference' => 'MLD260500', 'title' => 'Robbie Flynn', 'status' => 'New', 'created_by' => auth()->id(),
+            'data' => ['reference' => 'MLD260500', 'client_name' => 'Robbie Flynn']]);
+        $html = $this->flat('/records/cases/'.$case->id.'/edit');
+
+        foreach (['overview', 'appointments', 'reports', 'financials', 'experts', 'clients', 'diagnostics', 'rehab'] as $menu) {
+            $this->assertStringContainsString('data-menu="'.$menu.'"', $html);
+        }
+        $this->assertStringContainsString("expert: ['appointments', 'experts']", $html);
+        $this->assertStringContainsString('highlightMenu(target);', $html);
+    }
 }
