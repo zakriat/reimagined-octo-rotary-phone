@@ -180,7 +180,8 @@ class SettingsController extends Controller
 
     public function profile(Request $r)
     {
-        $data = $r->validate(['name' => 'required|string|max:255', 'password' => ['nullable', 'confirmed', Password::min(12)], 'current_password' => 'required|current_password']);
+        $r->merge($r->has('email') ? ['email' => strtolower(trim((string) $r->input('email')))] : []);
+        $data = $r->validate(['name' => 'required|string|max:255', 'email' => ['sometimes', 'required', 'email', 'max:255', \Illuminate\Validation\Rule::unique('users', 'email')->ignore($r->user()->id)], 'password' => ['nullable', 'confirmed', Password::min(12)], 'current_password' => 'required|current_password']);
         if (empty($data['password'])) {
             unset($data['password']);
         }unset($data['current_password']);

@@ -1382,8 +1382,12 @@
                                             <span class="document-symbol" aria-hidden="true">{{ $group === 'Invoices' ? '£' : '▤' }}</span>
                                             <div class="document-copy"><strong>{{ $name }}</strong><small>{{ $group }} · Case
                                                     {{ $record->reference ?? '#' . $record->id }}</small></div>
-                                            <a class="btn" href="/cases/{{ $record->id }}/documents/preview/{{ $code }}" target="_blank"
-                                                rel="noopener">Preview / Print</a>
+                                            @if(isset(\App\Support\CaseLetter::VIEWS[$code]))
+                                                <a class="btn" href="/cases/{{ $record->id }}/documents/preview/{{ $code }}" target="_blank"
+                                                    rel="noopener">Preview / Print</a>
+                                            @else
+                                                <span class="btn is-unavailable" aria-disabled="true" title="This document isn't ready yet">Not available yet</span>
+                                            @endif
                                         </div>
                                     @endforeach
                                 </div>

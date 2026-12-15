@@ -2271,3 +2271,6 @@ dialog.doc-viewer[open] { display: flex; flex-direction: column; }
 .activity-feed .activity-title a { color: inherit; text-decoration: none; }
 .activity-feed .activity-title a:hover { color: var(--navy); text-decoration: underline; }
 .activity-ref { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 6px; background: #f1f4f8; border: 1px solid var(--line); color: var(--navy); font-size: 11px; font-weight: 700; vertical-align: 1px; }
+
+/* Case documents that can't be opened yet. */
+.btn.is-unavailable { opacity: .55; cursor: not-allowed; pointer-events: none; box-shadow: none; }

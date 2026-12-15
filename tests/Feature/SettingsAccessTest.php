@@ -157,4 +157,30 @@ class SettingsAccessTest extends TestCase
     {
         $this->post('/settings/users/'.$this->admin->id.'/status', ['active' => 0])->assertUnprocessable();
     }
+
+    public function test_profile_can_change_name_email_and_password(): void
+    {
+        $this->admin->update(['password' => 'old-password-123']);
+        $this->get('/profile')->assertOk()->assertSee('name="email"', false)->assertDontSee('readonly', false);
+
+        $this->post('/profile', ['name' => 'New Name', 'email' => ' New@MLDoctors.com ', 'current_password' => 'old-password-123',
+            'password' => 'new-password-456', 'password_confirmation' => 'new-password-456'])->assertSessionHasNoErrors();
+
+        $user = $this->admin->fresh();
+        $this->assertSame(['New Name', 'new@mldoctors.com'], [$user->name, $user->email]);
+        $this->assertTrue(Hash::check('new-password-456', $user->password));
+    }
+
+    public function test_profile_email_must_be_unused_and_password_checked(): void
+    {
+        $this->admin->update(['email' => 'admin@mldoctors.com', 'password' => 'old-password-123']);
+        User::factory()->create(['email' => 'taken@mldoctors.com']);
+
+        $this->post('/profile', ['name' => 'Admin', 'email' => 'taken@mldoctors.com', 'current_password' => 'old-password-123'])->assertSessionHasErrors('email');
+        $this->post('/profile', ['name' => 'Admin', 'email' => 'other@mldoctors.com', 'current_password' => 'wrong'])->assertSessionHasErrors('current_password');
+        $this->assertSame('admin@mldoctors.com', $this->admin->fresh()->email);
+
+        // Keeping the same email is fine.
+        $this->post('/profile', ['name' => 'Admin 2', 'email' => 'admin@mldoctors.com', 'current_password' => 'old-password-123'])->assertSessionHasNoErrors();
+    }
 }

@@ -6,7 +6,7 @@
 <div class="titlebar">
     <div>
         <h1 class="title">MY PROFILE &amp; PASSWORD</h1>
-        <div class="subtitle">Update your display name and sign-in password.</div>
+        <div class="subtitle">Update your display name, sign-in email and password.</div>
     </div>
 </div>
 
@@ -20,7 +20,7 @@
             </div>
             <div>
                 <label for="profileEmail">Sign-in email</label>
-                <input id="profileEmail" type="email" value="{{ auth()->user()->email }}" readonly>
+                <input id="profileEmail" type="email" name="email" value="{{ old('email', auth()->user()->email) }}" required autocomplete="email">
             </div>
             <div>
                 <label for="currentPassword">Current password</label>

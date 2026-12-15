@@ -825,22 +825,10 @@ class CrmController extends Controller
     {
         $this->definition($r, 'cases');
         $record = $this->record('cases', $id);
-        $company = DB::table('company_settings')->first();
+        // The five letters from the old system; the two invoices are listed on the case but not available yet.
+        abort_unless(isset(\App\Support\CaseLetter::VIEWS[$template]), 404);
 
-        $templates = [
-            'instructions_letter_me' => ['Instruction Letter to Medical Expert', $record->data['expert'] ?? 'Medical Expert'],
-            'appointment_letter_client' => ['Appointment Confirmation Letter', $record->data['client_name'] ?? $record->title],
-            'appointment_letter_ip' => ['Appointment Notification Letter', $record->data['instructing_party'] ?? 'Instructing Party'],
-            'instructions_letter_diagnostic' => ['Diagnostic Instruction Letter', 'Diagnostic Provider'],
-            'instructions_letter_rehab' => ['Rehabilitation Instruction Letter', 'Rehabilitation Provider'],
-            'invoice_ip' => ['Invoice to Instructing Party', $record->data['instructing_party'] ?? 'Instructing Party'],
-            'invoice_me' => ['Expert Fee Remittance Advice', $record->data['expert'] ?? 'Medical Expert'],
-        ];
-
-        abort_unless(isset($templates[$template]), 404);
-        [$docTitle, $recipient] = $templates[$template];
-
-        return view('records.document-preview', compact('record', 'company', 'docTitle', 'recipient', 'template'));
+        return view(\App\Support\CaseLetter::VIEWS[$template], \App\Support\CaseLetter::data($record));
     }
 
     /** Archive instead of delete: the record and its history are kept, but hidden from lists, pickers and reports. */
