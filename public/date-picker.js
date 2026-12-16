@@ -47,7 +47,7 @@
     let input = null;     // the date input the panel belongs to
     let view = null;      // first day of the month on show
     let focusDay = null;  // day the keyboard cursor is on
-    let mode = 'days';    // 'days' | 'months'
+    let mode = 'days';    // 'days' | 'months' | 'years'
 
     const limits = () => ({ min: parse(input.min), max: parse(input.max) });
     const allowed = (d) => {
@@ -59,13 +59,35 @@
         return !(min && new Date(y, m + 1, 0) < min) && !(max && new Date(y, m, 1) > max);
     };
 
+    const yearAllowed = (y) => {
+        const { min, max } = limits();
+        return !(min && new Date(y, 11, 31) < min) && !(max && new Date(y, 0, 1) > max);
+    };
+
     function render() {
         const y = view.getFullYear();
         const m = view.getMonth();
-        panel.classList.toggle('is-months', mode === 'months');
+        panel.classList.toggle('is-months', mode !== 'days');
+        if (mode === 'years') {
+            const first = Math.floor(y / 12) * 12;
+            title.textContent = `${first} – ${first + 11}`;
+            title.setAttribute('aria-label', `${first} to ${first + 11}, back to the calendar`);
+            prevBtn.setAttribute('aria-label', 'Previous 12 years');
+            nextBtn.setAttribute('aria-label', 'Next 12 years');
+            const selected = parse(input.value);
+            body.innerHTML = `<div class="date-picker-months">${Array.from({ length: 12 }, (_, i) => first + i).map((year) => {
+                const cls = ['date-picker-month'];
+                if (selected && selected.getFullYear() === year) cls.push('is-selected');
+                if (year === y) cls.push('is-focus');
+                return `<button type="button" class="${cls.join(' ')}" data-year="${year}"${yearAllowed(year) ? '' : ' disabled'}>${year}</button>`;
+            }).join('')}</div>`;
+            prevBtn.disabled = !yearAllowed(first - 1) && !!limits().min;
+            nextBtn.disabled = !yearAllowed(first + 12) && !!limits().max;
+            return;
+        }
         if (mode === 'months') {
             title.textContent = String(y);
-            title.setAttribute('aria-label', `${y}, choose a month`);
+            title.setAttribute('aria-label', `${y}, choose a year`);
             prevBtn.setAttribute('aria-label', 'Previous year');
             nextBtn.setAttribute('aria-label', 'Next year');
             const selected = parse(input.value);
@@ -178,11 +200,13 @@
         if (!btn || btn.disabled || !input) return;
         if (btn.dataset.date) commit(btn.dataset.date);
         else if (btn.dataset.month) { view = new Date(view.getFullYear(), +btn.dataset.month, 1); mode = 'days'; render(); place(); }
+        else if (btn.dataset.year) { view = new Date(+btn.dataset.year, view.getMonth(), 1); mode = 'months'; render(); place(); }
         else if (btn.dataset.step) {
             const step = +btn.dataset.step;
-            view = mode === 'months' ? new Date(view.getFullYear() + step, view.getMonth(), 1) : addMonths(view, step);
+            view = mode === 'years' ? new Date(view.getFullYear() + step * 12, view.getMonth(), 1)
+                : mode === 'months' ? new Date(view.getFullYear() + step, view.getMonth(), 1) : addMonths(view, step);
             render(); place();
-        } else if (btn === title) { mode = mode === 'days' ? 'months' : 'days'; render(); place(); }
+        } else if (btn === title) { mode = { days: 'months', months: 'years', years: 'days' }[mode]; render(); place(); }
         else if (btn.dataset.action === 'today') commit(iso(new Date()));
         else if (btn.dataset.action === 'clear') commit('');
     });
@@ -219,7 +243,7 @@
             return;
         }
         if (input && !panel.contains(el)) close(false);
-    });
+    }, true); // capture: runs before Firefox's own calendar button sees the click
     document.addEventListener('keydown', (e) => {
         const el = e.target;
         if (!isDate(el)) return;

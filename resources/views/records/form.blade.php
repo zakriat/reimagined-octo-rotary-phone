@@ -436,9 +436,17 @@
                         <label class="label" for="exp_appt_time">Appointment Time</label>
                         <select id="exp_appt_time" name="appointment_time">
                             <option value="">Select Time Slot</option>
-                            @foreach(['08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '12:00', '12:30', '13:00', '13:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30', '18:00', '18:30', '19:00'] as $slot)
-                                <option value="{{ $slot }}" @selected(old('appointment_time', $record->data['appointment_time'] ?? '') === $slot)>{{ $slot }}</option>
+                            @php($timeSlots = ['08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '12:00', '12:30', '13:00', '13:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30', '18:00', '18:30', '19:00'])
+                            {{-- Imported times carry seconds ("11:30:00"): match on hours and minutes. A time that isn't a slot
+                            stays as its own option, so saving the case never wipes it. --}}
+                            @php($curApptTime = (string) old('appointment_time', $record->data['appointment_time'] ?? ''))
+                            @php($curApptTime = preg_match('/^(\d{1,2}):(\d{2})/', $curApptTime, $hm) ? sprintf('%02d:%s', $hm[1], $hm[2]) : $curApptTime)
+                            @foreach($timeSlots as $slot)
+                                <option value="{{ $slot }}" @selected($curApptTime === $slot)>{{ $slot }}</option>
                             @endforeach
+                            @if($curApptTime !== '' && !in_array($curApptTime, $timeSlots, true))
+                                <option value="{{ $curApptTime }}" selected>{{ $curApptTime }} (previously recorded)</option>
+                            @endif
                         </select>
                     </div>
                     <div class="field">
@@ -459,9 +467,14 @@
                         <label class="label" for="exp_appt_duration">Appointment Duration</label>
                         <select id="exp_appt_duration" name="appointment_duration">
                             <option value="">Select Duration</option>
-                            @foreach(['0.5 hour', '1 hour', '1.5 hours', '2 hours', '3 hours'] as $dur)
-                                <option value="{{ $dur }}" @selected(old('appointment_duration', $record->data['appointment_duration'] ?? '') === $dur)>{{ $dur }}</option>
+                            @php($durations = ['0.5 hour', '1 hour', '1.5 hours', '2 hours', '3 hours'])
+                            @php($curApptDuration = (string) old('appointment_duration', $record->data['appointment_duration'] ?? ''))
+                            @foreach($durations as $dur)
+                                <option value="{{ $dur }}" @selected($curApptDuration === $dur)>{{ $dur }}</option>
                             @endforeach
+                            @if($curApptDuration !== '' && !in_array($curApptDuration, $durations, true))
+                                <option value="{{ $curApptDuration }}" selected>{{ $curApptDuration }} (previously recorded)</option>
+                            @endif
                         </select>
                     </div>
                 </div>

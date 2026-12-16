@@ -120,4 +120,23 @@ class CaseFormDefaultsTest extends TestCase
         $this->assertSame('Paid', $fields['invoice_status']);
         $this->assertStringNotContainsString('data-derived-fill="invoice_status"', $html);
     }
+
+    public function test_an_imported_time_with_seconds_or_off_slot_is_kept_by_a_save(): void
+    {
+        $case = CrmRecord::create(['module' => 'cases', 'reference' => 'MLD250282', 'title' => 'Jane Doe', 'status' => 'New',
+            'created_by' => $this->admin->id, 'data' => ['client_name' => 'Jane Doe', 'appointment_date' => '2026-12-20',
+                'appointment_time' => '11:30:00', 'appointment_duration' => '45 minutes']]);
+        $fields = $this->submitAsLoaded($this->get('/records/cases/'.$case->id.'/edit')->assertOk()->getContent());
+        $this->assertSame('11:30', $fields['appointment_time']);
+        $this->assertSame('45 minutes', $fields['appointment_duration']);
+
+        $case->update(['data' => array_merge($case->data, ['appointment_time' => '9:15:00'])]);
+        $html = $this->get('/records/cases/'.$case->id.'/edit')->assertOk()->getContent();
+        $this->assertSame('09:15', $this->submitAsLoaded($html)['appointment_time']);
+        $this->assertStringContainsString('09:15 (previously recorded)', $html);
+
+        $this->put('/records/cases/'.$case->id, $this->submitAsLoaded($html))->assertSessionHasNoErrors();
+        $this->assertSame('09:15', $case->fresh()->data['appointment_time']);
+        $this->assertSame('45 minutes', $case->fresh()->data['appointment_duration']);
+    }
 }

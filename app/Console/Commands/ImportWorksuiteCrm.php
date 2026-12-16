@@ -568,7 +568,7 @@ class ImportWorksuiteCrm extends Command
         };
 
         $apptDate = $this->date($p['appointment_date'] ?? null);
-        $apptTime = $this->clean($p['appointment_time'] ?? null)
+        $apptTime = (($t = $this->clean($p['appointment_time'] ?? null)) && preg_match('/^(\d{1,2}):(\d{2})/', $t, $hm) ? sprintf('%02d:%s', $hm[1], $hm[2]) : null)
             ?? (($t = $this->clean($p['appointment_date'] ?? null)) && strlen($t) > 10 && substr($t, 11, 5) !== '00:00' ? substr($t, 11, 5) : null);
         [$rehabTreatment, $rehabTreatmentOther] = $this->rehabTreatment($p);
         [$diagList, $diagListOther] = $this->diagnosticList($p);
