@@ -94,18 +94,22 @@ class CaseFormDefaultsTest extends TestCase
         $this->assertSame($dataBefore, $saved);
     }
 
-    public function test_suggested_values_are_offered_as_hints(): void
+    public function test_report_dates_are_offered_as_hints_but_invoice_figures_are_not(): void
     {
         $case = CrmRecord::create(['module' => 'cases', 'reference' => 'MLD250280', 'title' => 'Jane Doe', 'status' => 'New',
             'due_date' => '2026-11-16', 'created_by' => $this->admin->id, 'data' => ['client_name' => 'Jane Doe']]);
-        CrmRecord::create(['module' => 'invoices', 'case_id' => $case->id, 'reference' => 'INV-0002', 'title' => 'Invoice', 'status' => 'Draft',
-            'amount_minor' => 12000, 'created_by' => $this->admin->id, 'data' => []]);
+        CrmRecord::create(['module' => 'invoices', 'case_id' => $case->id, 'reference' => 'INV-0002', 'title' => 'Invoice', 'status' => 'Issued',
+            'amount_minor' => 12000, 'created_by' => $this->admin->id, 'data' => ['fee_ex_vat' => '100', 'xero_ref' => 'X-2']]);
 
-        $this->get('/records/cases/'.$case->id.'/edit')->assertOk()
+        $html = $this->get('/records/cases/'.$case->id.'/edit')->assertOk()
             ->assertSee('data-derived-fill="report_due"', false)
             ->assertSee('data-derived-value="2026-11-16"', false)
-            ->assertSee('data-derived-fill="invoice_status"', false)
-            ->assertSee('data-derived-fill="invoice_number"', false);
+            ->getContent();
+        // The Financials tab suggests nothing from the invoice for now (see todo.md).
+        foreach (['fee_ex_vat', 'invoice_total_inc_vat', 'invoice_number', 'invoice_status', 'outstanding_balance', 'case_contribution', 'xero_ref', 'last_reconciliation'] as $key) {
+            $this->assertStringNotContainsString('data-derived-fill="'.$key.'"', $html);
+        }
+        $this->assertStringNotContainsString('From the invoice', $html);
     }
 
     public function test_a_saved_value_is_kept_and_shown_without_a_hint(): void

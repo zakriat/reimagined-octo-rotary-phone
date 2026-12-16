@@ -57,3 +57,39 @@ Most of the code is in `app/Services/XeroService.php` and `app/Http/Controllers/
 - Server cron for the hourly sync: `* * * * * cd /path/to/ml-doctors-crm && php artisan schedule:run`.
 - Reconnect Xero once. Emailing invoices may need the `accounting.invoices` scope adding to `XERO_SCOPES`.
 - Test the whole flow against a real Xero demo company. So far it has only been tested against a fake Xero (`tests/Feature/XeroTest.php`).
+
+## Later: invoice suggestions on the case Financials tab
+
+Removed on 16 Dec 2026 until the Xero work. The last version that had them is commit `9f27370`
+(`resources/views/records/form.blade.php`, Financials tab, using `records/partials/derived-hint.blade.php`).
+
+**What they did:** under each empty box on the case's Financials tab, a "From the invoice: £1,018.33 [Use]" line
+offered a figure from the case's first linked invoice (`$primaryInvoice`). Nothing was saved unless someone clicked
+**Use**. (Before 15 Dec the boxes were filled in automatically and a save copied them into the case. That is how
+case 685 got £53 / INV-MLD260003 on 14 Dec.)
+
+| Box | Suggested from |
+|---|---|
+| Report fee (ex VAT) | invoice `fee_ex_vat`, else total invoiced ÷ 1.2 |
+| VAT rate and amount | invoice `vat_rate_amount`, else 20% · (total − total ÷ 1.2) |
+| Invoice total (inc VAT) | sum of the case's invoices (`amount_minor`) |
+| Invoice number | invoice `reference` |
+| Invoice date / due date | invoice `invoice_date` (else created date) / `due_date` |
+| Invoice status | invoice `status` |
+| Payments received | sum of the case's invoices with status Paid |
+| Outstanding balance | total invoiced − paid |
+| Last payment date | invoice `last_payment`, else its updated date when paid |
+| Expert fee / Diag-rehab costs / Disbursements | the same keys on the invoice |
+| Total case costs | expert fee + diag/rehab costs + disbursements |
+| Case contribution | total invoiced − total case costs |
+| Xero contact / invoice reference | invoice `xero_ref` |
+| Last reconciliation | invoice `last_reconciliation` (set by the Xero sync) |
+| Finance notes | invoice `notes` |
+
+**Points to settle when bringing them back with Xero:**
+- Decide whether the case boxes should just show the invoice/Xero figures (read-only) instead of being typed and
+  suggested, so there is only one place for each number.
+- Case contribution was suggested as the full invoice total when no costs were entered yet (e.g. £1,222.00 on
+  INV-MLD260005), which overstates it. Only suggest it once costs exist, or label it.
+- Only the first invoice was used for most boxes; a case with several invoices needs a rule.
+- Case 685 still has the figures copied in on 14 Dec from test invoice INV-MLD260003 (not cleared yet).
