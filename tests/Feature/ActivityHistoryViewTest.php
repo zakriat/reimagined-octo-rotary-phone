@@ -192,8 +192,10 @@ class ActivityHistoryViewTest extends TestCase
         $rx = CrmRecord::create(['module' => 'rehab', 'reference' => 'RX0009', 'title' => 'Jane Doe', 'status' => 'New', 'created_by' => $this->admin->id, 'data' => []]);
         $this->event($rx, 'Updated: Sessions 6 → 10', now()->toDateTimeString(), [['field' => 'Sessions', 'old' => '6', 'new' => '10']]);
 
-        $this->get('/records/rehab/'.$rx->id)->assertOk()
-            ->assertSee('<button type="button" class="activity-toggle" data-activity-toggle aria-expanded="true" aria-controls="activity-entries">', false)
-            ->assertSeeInOrder(['Activity History', 'Collapse', 'id="activity-entries"', 'Sessions'], false);
+        $res = $this->get('/records/rehab/'.$rx->id)->assertOk()
+            // Cases, rehab and diagnostics start with the history folded.
+            ->assertSee('<button type="button" class="activity-toggle" data-activity-toggle aria-expanded="false" aria-controls="activity-entries">', false)
+            ->assertSeeInOrder(['Activity History', 'Expand', 'id="activity-entries"', 'Sessions'], false);
+        $this->assertMatchesRegularExpression('/id="activity-entries"\s+hidden/', $res->getContent());
     }
 }

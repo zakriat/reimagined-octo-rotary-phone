@@ -175,7 +175,9 @@ class ImportWorksuiteCrmTest extends TestCase
         $case = $this->case('MLD250200');
 
         $this->assertSame('Kashif Nawaz', $case->title);
-        $this->assertSame('Awaiting report', $case->status);
+        // Old status "appointment_scheduled" is kept as the stage; that stage counts as Active.
+        $this->assertSame('Active', $case->status);
+        $this->assertSame('Appointment scheduled', $case->data['stage']);
         $this->assertNull($case->archived_at);
         $this->assertSame('2025-01-05', $case->created_at->toDateString());
         $d = $case->data;
@@ -249,7 +251,7 @@ class ImportWorksuiteCrmTest extends TestCase
         $case = $this->case('MLD250200');
         $this->assertSame($existing->id, $case->id);
         $this->assertSame('Kashif Nawaz', $case->title);
-        $this->assertSame('Awaiting report', $case->status);
+        $this->assertSame('Active', $case->status);
         $this->assertSame('LS1 1AA', $case->data['postcode']);
         $this->assertSame('INV-9', $case->data['xero_ref']);
         $this->assertSame('C-77', $case->data['claim_number']);

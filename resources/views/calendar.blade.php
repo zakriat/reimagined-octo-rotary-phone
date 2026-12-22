@@ -50,7 +50,7 @@
                 class="calendar-day {{ $cur->month !== $monthDate->month ? 'muted' : '' }} {{ $dayKey === $todayStr ? 'today' : '' }}">
                 <b>{{ $cur->day }}</b>
                 @foreach($dayEvents as $ev)
-                    <a class="calendar-event {{ $ev['kind'] }}" href="/records/{{ $ev['module'] }}/{{ $ev['id'] }}">
+                    <a class="calendar-event {{ $ev['kind'] }}" href="/records/{{ $ev['module'] }}/{{ $ev['id'] }}" @if($ev['hint']) title="{{ $ev['hint'] }}" @endif>
                         {{ $ev['title'] }}
                     </a>
                 @endforeach
@@ -77,11 +77,9 @@
                     @forelse($events as $event)
                         <tr>
                             <td>{{ \Carbon\Carbon::parse($event['date'])->format('d M Y H:i') }}</td>
-                            <td><a
-                                    href="/records/{{ $event['record']->module }}/{{ $event['record']->id }}">{{ $event['record']->title }}</a>
-                            </td>
-                            <td>{{ config('crm.' . $event['record']->module . '.label') }}</td>
-                            <td><span class="status-pill">{{ $event['record']->status ?? '—' }}</span></td>
+                            <td><a href="/records/{{ $event['module'] }}/{{ $event['id'] }}">{{ $event['title'] }}</a></td>
+                            <td>{{ $event['type'] }}</td>
+                            <td><span class="status-pill">{{ $event['status'] ?? '—' }}</span></td>
                         </tr>
                     @empty
                         <tr>

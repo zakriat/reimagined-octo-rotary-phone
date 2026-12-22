@@ -8,7 +8,10 @@
         <h1 class="title">MI REPORTS</h1>
         <div class="subtitle">Generate operational case lists from the live case register and billing records.</div>
     </div>
-    <a class="btn primary" href="/records/{{ $exportModule }}/export">Download CSV</a>
+    <div class="titlebar-side">
+        @include('records.partials.header-timer')
+        <a class="btn primary" href="/records/{{ $exportModule }}/export">Download CSV</a>
+    </div>
 </div>
 
 <div class="route-page">

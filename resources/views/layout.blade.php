@@ -23,7 +23,7 @@
         <span class="role-session-pill">{{ auth()->user()->role === 'admin' ? 'Super Admin' : (\App\Models\User::PORTAL_TYPES[auth()->user()->portalType()] ?? ucfirst(auth()->user()->role)) }}</span>
         <div class="session-menu-wrap">
             <button type="button" class="role-signout" id="sessionMenuToggle" aria-haspopup="menu" aria-expanded="false">
-                Sign out <span aria-hidden="true">⌄</span>
+                Sign out <span class="signout-chevron" aria-hidden="true"><svg viewBox="0 0 12 8"><path d="M1.5 1.75 6 6.25l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
             </button>
             <div class="session-menu" id="sessionMenu" role="menu" hidden>
                 <a href="/profile" role="menuitem">My Profile</a>
@@ -126,6 +126,9 @@
         <style>.motif svg, .feature-motif svg { filter: url(#menuIcon3d); overflow: visible; }</style>
         <div class="sidebrand">CASE MANAGEMENT</div>
 
+            {{-- These menu items open a tab of the open case, or else of the current case (as Current Case does); lists stay under Directories. --}}
+            @php($caseTabId = request()->is('records/cases/*') && isset($record) && $record->exists && $record->module === 'cases' && ! $record->archived_at ? $record->id : ($latestCaseId ?? null))
+            @php($caseTab = $caseTabId ? '/records/cases/'.$caseTabId.'/edit?tab=' : null)
         @if(auth()->user()->role !== 'client')
             <a class="nav {{ request()->is('/') ? 'sel' : '' }}" href="/">
                 <span class="motif"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="11" height="11" rx="3" fill="#6389c8"/><rect x="18" y="3" width="11" height="11" rx="3" fill="#CE524E"/><rect x="3" y="18" width="11" height="11" rx="3" fill="#65a483"/><rect x="18" y="18" width="11" height="11" rx="3" fill="#e6bf59"/></svg></span>
@@ -133,7 +136,7 @@
             </a>
 
             @if(auth()->user()->canAccess('cases'))
-                <a class="nav {{ request()->is('records/cases/*/edit') ? 'sel' : '' }}" data-menu="overview" href="{{ !empty($latestCaseId) ? '/records/cases/'.$latestCaseId.'/edit' : '/records/cases' }}">
+                <a class="nav {{ request()->is('records/cases/*/edit') ? 'sel' : '' }}" data-menu="overview" href="{{ $caseTab ? $caseTab.'timeline' : '/records/cases' }}">
                     <span class="motif"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3.5 16s4.1-8.2 12.5-8.2 12.5 8.2 12.5 8.2-4.1 8.2-12.5 8.2S3.5 16 3.5 16Z" fill="#e8f1f5" stroke="#253246" stroke-width="2"/><circle cx="16" cy="16" r="5" fill="#CE524E" stroke="#253246" stroke-width="1.5"/><circle cx="16" cy="16" r="2" fill="#fff"/><circle cx="26" cy="6" r="3" fill="#e6bf59"/></svg></span>
                     OVERVIEW
                 </a>
@@ -149,7 +152,7 @@
                         <span class="feature-motif"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="6" y="5" width="20" height="24" rx="3" fill="#69a7ba" stroke="#111" stroke-width="2.2"/><rect x="11" y="3" width="10" height="5" rx="2" fill="#ffc72c" stroke="#111" stroke-width="2"/><path d="M11 14h10M11 18h10M11 22h6" stroke="#111" stroke-width="2" stroke-linecap="round"/><circle cx="23" cy="23" r="6" fill="#ef5269" stroke="#111" stroke-width="2"/><path d="M23 20v6M20 23h6" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span>
                         <span>MEDICAL CASES</span>
                     </span>
-                    <span class="feature-chevron" aria-hidden="true">⌄</span>
+                    <span class="feature-chevron" aria-hidden="true"><svg viewBox="0 0 12 8"><path d="M1.5 1.75 6 6.25l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
                 </button>
                 <div class="subnav" id="casesSubnav" {{ $casesOpen ? '' : 'hidden' }}>
                     <a href="{{ !empty($latestCaseId) ? '/records/cases/'.$latestCaseId : '/records/cases' }}" class="{{ request()->is('records/cases/*') && !request()->is('records/cases/create') && !request()->is('records/cases/*/edit') ? 'active' : '' }}">Current Case</a>
@@ -158,21 +161,21 @@
             @endif
 
             @if(auth()->user()->canAccess('appointments'))
-                <a class="nav {{ request()->is('records/appointments*') ? 'sel' : '' }}" data-menu="appointments" href="/records/appointments">
+                <a class="nav {{ request()->is('records/appointments*') ? 'sel' : '' }}" data-menu="appointments" href="{{ $caseTab ? $caseTab.'expert' : '/records/appointments' }}">
                     <span class="motif"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="6" width="24" height="23" rx="4" fill="#72bed0" stroke="#111" stroke-width="2.2"/><path d="M4 12h24" stroke="#111" stroke-width="2"/><path d="M10 3v6M22 3v6" stroke="#111" stroke-width="2.5" stroke-linecap="round"/><rect x="9" y="16" width="5" height="5" rx="1" fill="#ffc72c" stroke="#111" stroke-width="1.5"/><rect x="18" y="16" width="5" height="5" rx="1" fill="#ef5269" stroke="#111" stroke-width="1.5"/></svg></span>
                     APPOINTMENTS
                 </a>
             @endif
 
             @if(auth()->user()->canAccess('reports'))
-                <a class="nav {{ request()->is('records/reports*') ? 'sel' : '' }}" data-menu="reports" href="/records/reports">
+                <a class="nav {{ request()->is('records/reports*') ? 'sel' : '' }}" data-menu="reports" href="{{ $caseTab ? $caseTab.'reports' : '/records/reports' }}">
                     <span class="motif"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 3h13l6 6v20H7z" fill="#e8f5f8" stroke="#111" stroke-width="2.2" stroke-linejoin="round"/><path d="M20 3v7h6" fill="#ffc72c" stroke="#111" stroke-width="2" stroke-linejoin="round"/><path d="M11 15h11M11 19h11M11 23h7" stroke="#111" stroke-width="2" stroke-linecap="round"/><path d="M10 12h5" stroke="#ef5269" stroke-width="2.5" stroke-linecap="round"/></svg></span>
                     REPORTS
                 </a>
             @endif
 
             @if(auth()->user()->canAccess('invoices'))
-                <a class="nav {{ request()->is('financials') ? 'sel' : '' }}" data-menu="financials" href="/financials">
+                <a class="nav" data-menu="financials" href="{{ $caseTab ? $caseTab.'financials' : '/financials' }}">
                     <span class="motif"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 5h22v22H5z" rx="3" fill="#ffc72c" stroke="#111" stroke-width="2.2"/><path d="M5 11h22" stroke="#111" stroke-width="2"/><circle cx="11" cy="18" r="3" fill="#ef5269" stroke="#111" stroke-width="1.7"/><path d="M17 17h6M17 21h6" stroke="#111" stroke-width="2" stroke-linecap="round"/><path d="M8 27l2 3 2-3M20 27l2 3 2-3" fill="#72bed0" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
                     FINANCIALS
                 </a>
@@ -183,14 +186,14 @@
             @endif
 
             @if(auth()->user()->canContact('Expert'))
-                <a class="nav {{ request()->fullUrlIs('*type=Expert*') ? 'sel' : '' }}" data-menu="experts" href="/records/contacts?type=Expert">
+                <a class="nav" data-menu="experts" href="{{ $caseTab ? $caseTab.'expert' : '/records/contacts?type=Expert' }}">
                     <span class="motif"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="10" r="5" fill="#ffc72c" stroke="#111" stroke-width="2"/><path d="M6 28c.5-6 4-9 10-9s9.5 3 10 9" fill="#72bed0" stroke="#111" stroke-width="2.2" stroke-linejoin="round"/><circle cx="23" cy="22" r="6" fill="#ef5269" stroke="#111" stroke-width="2"/><path d="M23 19v6M20 22h6" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span>
                     MEDICAL EXPERTS
                 </a>
             @endif
 
             @if(auth()->user()->canContact('Solicitor'))
-                <a class="nav {{ request()->fullUrlIs('*type=Solicitor*') ? 'sel' : '' }}" data-menu="clients" href="/records/contacts?type=Solicitor">
+                <a class="nav" data-menu="clients" href="{{ $caseTab ? $caseTab.'client' : '/records/contacts?type=Solicitor' }}">
                     <span class="motif"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="12" cy="11" r="5" fill="#ffc72c" stroke="#111" stroke-width="2"/><circle cx="22" cy="12" r="4" fill="#ef5269" stroke="#111" stroke-width="2"/><path d="M3 28c.5-6 3.5-9 9-9s8.5 3 9 9" fill="#72bed0" stroke="#111" stroke-width="2"/><path d="M19 21c5-2 9 1 10 6v1H20" fill="#8fcf8d" stroke="#111" stroke-width="2" stroke-linejoin="round"/></svg></span>
                     CLIENTS
                 </a>
@@ -220,13 +223,13 @@
             @endif
 
             @if(auth()->user()->canContact('Rehab Company'))
-                @php($dirOpen = request()->is('records/contacts*') && in_array(request('type'), [null, '', 'Diagnostic Company', 'Rehab Company'], true) && !request()->fullUrlIs('*type=Expert*') && !request()->fullUrlIs('*type=Solicitor*'))
+                @php($dirOpen = request()->is('records/contacts*'))
                 <button type="button" class="feature-nav {{ $dirOpen ? 'sel' : '' }}" data-submenu-toggle="dirSubnav" aria-expanded="{{ $dirOpen ? 'true' : 'false' }}">
                     <span class="feature-label">
                         <span class="feature-motif"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="6" width="12" height="21" rx="3" fill="#6da8bf" stroke="#253246" stroke-width="1.8"/><rect x="17" y="6" width="12" height="21" rx="3" fill="#ffd15a" stroke="#253246" stroke-width="1.8"/><path d="M7 12h5M7 16h5M21 12h5M21 16h5" stroke="#253246" stroke-width="1.6" stroke-linecap="round"/></svg></span>
                         <span>MASTER DIRECTORIES</span>
                     </span>
-                    <span class="feature-chevron" aria-hidden="true">⌄</span>
+                    <span class="feature-chevron" aria-hidden="true"><svg viewBox="0 0 12 8"><path d="M1.5 1.75 6 6.25l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
                 </button>
                 <div class="subnav" id="dirSubnav" {{ $dirOpen ? '' : 'hidden' }}>
                     @if(auth()->user()->canContact('Expert'))<a href="/records/contacts?type=Expert" class="{{ request()->fullUrlIs('*type=Expert*') ? 'active' : '' }}">List of Experts</a>@endif
@@ -238,10 +241,20 @@
             @endif
 
             @if(auth()->user()->canAccess('mi_reports'))
-            <a class="nav {{ request()->is('mi-reports*') ? 'sel' : '' }}" href="/mi-reports">
-                <span class="motif"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="5" width="24" height="23" rx="4" fill="#e8f1f5" stroke="#253246" stroke-width="1.8"/><path d="M9 22v-6h4v6M16 22V11h4v11M23 22v-9h3v9" fill="#6da8bf" stroke="#253246" stroke-width="1.3"/><circle cx="24" cy="8" r="3" fill="#CE524E"/></svg></span>
-                MI REPORTS
-            </a>
+            @php($miOpen = request()->is('mi-reports*'))
+            @php($miTab = request('tab', 'appointment'))
+            <button type="button" class="feature-nav {{ $miOpen ? 'sel' : '' }}" data-submenu-toggle="miSubnav" aria-expanded="{{ $miOpen ? 'true' : 'false' }}">
+                <span class="feature-label">
+                    <span class="feature-motif"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="5" width="24" height="23" rx="4" fill="#e8f1f5" stroke="#253246" stroke-width="1.8"/><path d="M9 22v-6h4v6M16 22V11h4v11M23 22v-9h3v9" fill="#6da8bf" stroke="#253246" stroke-width="1.3"/><circle cx="24" cy="8" r="3" fill="#CE524E"/></svg></span>
+                    <span>MI REPORTS</span>
+                </span>
+                <span class="feature-chevron" aria-hidden="true"><svg viewBox="0 0 12 8"><path d="M1.5 1.75 6 6.25l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </button>
+            <div class="subnav" id="miSubnav" {{ $miOpen ? '' : 'hidden' }}>
+                @foreach(['date' => 'Cases by Date Range', 'ip' => 'Cases by IP', 'appointment' => 'Awaiting Appointment', 'report' => 'Awaiting Expert Report', 'payment' => 'Awaiting Payment', 'type' => 'Cases by Type', 'paid' => 'Paid Cases'] as $miKey => $miLabel)
+                    <a href="/mi-reports?tab={{ $miKey }}" class="{{ $miOpen && $miTab === $miKey ? 'active' : '' }}">{{ $miLabel }}</a>
+                @endforeach
+            </div>
             @endif
 
             @if(auth()->user()->canAccess('calendar'))
@@ -258,7 +271,7 @@
                         <span class="feature-motif"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M13 3h6l1 4 3 1 3-2 4 5-3 3v4l3 3-4 5-4-2-3 1-1 4h-6l-1-4-3-1-3 2-4-5 3-3v-4l-3-3 4-5 4 2 3-1z" fill="#f1f3f7" stroke="#253246" stroke-width="1.7" stroke-linejoin="round"/><circle cx="16" cy="16" r="5" fill="#6da8bf" stroke="#253246" stroke-width="1.5"/></svg></span>
                         <span>SYSTEM SETTINGS</span>
                     </span>
-                    <span class="feature-chevron" aria-hidden="true">⌄</span>
+                    <span class="feature-chevron" aria-hidden="true"><svg viewBox="0 0 12 8"><path d="M1.5 1.75 6 6.25l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
                 </button>
                 <div class="subnav" id="settingsSubnav" {{ $settingsOpen ? '' : 'hidden' }}>
                     <a href="/settings" class="{{ request()->is('settings') ? 'active' : '' }}">Company Settings</a>

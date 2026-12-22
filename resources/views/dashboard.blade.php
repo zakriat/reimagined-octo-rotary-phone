@@ -8,9 +8,12 @@
         <h1 class="title">{{ auth()->user()->role === 'admin' ? 'SUPER ADMIN DASHBOARD' : 'OPERATIONS DASHBOARD' }}</h1>
         <div class="subtitle">Central view of case activity, outstanding tasks and portal administration.</div>
     </div>
-    @if(auth()->user()->canAccess('cases'))
-        <a class="btn primary" href="/records/cases/create">Review New Instructions</a>
-    @endif
+    <div class="titlebar-side">
+        @include('records.partials.header-timer')
+        @if(auth()->user()->canAccess('cases'))
+            <a class="btn primary" href="/records/cases/create">Review New Instructions</a>
+        @endif
+    </div>
 </div>
 
 <div class="route-page admin-dashboard">
@@ -105,10 +108,10 @@
                         <input type="search" autocomplete="off" name="q" value="{{ request('q') }}" placeholder="Search reference or name" aria-label="Search reference or name" maxlength="100">
                         <button type="submit" class="case-search-submit">Search</button>
                     </div>
-                    <select name="status" class="medical-status-select" aria-label="Filter cases by status" onchange="this.form.submit()">
+                    <select name="stage" class="medical-status-select" aria-label="Filter cases by status" onchange="this.form.submit()">
                         <option value="">All statuses</option>
-                        @foreach(['New', 'Active', 'Awaiting report', 'Completed', 'Archived'] as $st)
-                            <option value="{{ $st }}" @selected(request('status') === $st)>{{ $st }}</option>
+                        @foreach(array_keys(\App\Support\CaseStage::all()) as $st)
+                            <option value="{{ $st }}" @selected(request('stage') === $st)>{{ $st }}</option>
                         @endforeach
                     </select>
                 </form>
@@ -121,7 +124,7 @@
                             <th>Client / Party</th>
                             <th>Instruction Type</th>
                             <th>Expert</th>
-                            <th>Current Stage</th>
+                            <th>Current Status</th>
                             <th>Updated</th>
                             <th>Action</th>
                         </tr>
@@ -133,7 +136,7 @@
                                 <td>{{ $c->title }}@if(!empty($c->data['instructing_party'])) <small style="display:block;color:#687787">{{ $c->data['instructing_party'] }}</small>@endif</td>
                                 <td>{{ $c->data['case_type'] ?? '—' }}</td>
                                 <td>{{ $c->data['expert'] ?? '—' }}</td>
-                                <td><span class="status-pill" data-status="{{ $c->status }}">{{ $c->status ?? 'New' }}</span></td>
+                                <td><span class="status-pill" data-status="{{ $c->status }}">{{ \App\Support\CaseStage::label($c) }}</span></td>
                                 <td>{{ $c->updated_at->format('d M Y') }}</td>
                                 <td>
                                     <div class="case-row-actions">
@@ -166,6 +169,7 @@
                 </div>
                 <span class="attention-count"><i></i>{{ $due->count() }} ACTIVE</span>
             </div>
+            <div class="dashboard-card-body">
             @forelse($due as $item)
                 <div class="dashboard-state">
                     <div style="flex:1;">
@@ -180,6 +184,7 @@
                     <span><strong>Nothing needs attention</strong><small>No dated work is currently outstanding.</small></span>
                 </div>
             @endforelse
+            </div>
         </section>
 
         <section class="admin-panel dashboard-activity">
@@ -190,6 +195,7 @@
                 </div>
                 <span class="activity-period">RECENT</span>
             </div>
+            <div class="dashboard-card-body">
             @if($latestActivity->isNotEmpty())
                 <ol class="activity-list activity-feed">
                     @foreach($latestActivity as $act)
@@ -220,6 +226,7 @@
                     <span><strong>No recent activity</strong><small>Case updates will appear here as work progresses.</small></span>
                 </div>
             @endif
+            </div>
         </section>
     </div>
 

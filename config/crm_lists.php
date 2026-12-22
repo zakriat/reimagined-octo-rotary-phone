@@ -2,6 +2,18 @@
 
 // Dropdown lists shared by the case, diagnostic and rehab forms. "Other" shows a box to type the value.
 return [
+    // Case stage (the old CRM's case status) => the case status the dashboard, MI reports and progress use.
+    // Staff pick the stage; the status follows it (App\Support\CaseStage).
+    'case_stages' => [
+        'New' => 'New',
+        'Instructions' => 'Active',
+        'Appointment scheduled' => 'Active',
+        'Appointment completed' => 'Awaiting report',
+        'Report received' => 'Awaiting report',
+        'Report sent' => 'Completed',
+        'Completed' => 'Completed',
+        'Cancelled' => 'Archived',
+    ],
     'titles' => [
         'Cllr',
         'Dr',

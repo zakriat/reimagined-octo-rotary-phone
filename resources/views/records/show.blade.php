@@ -132,6 +132,7 @@
         [100, 'Paid to ME'],
     ])
     @php($activeSteps = collect($milestones)->filter(fn($m) => $m[0] <= $pct)->count())
+    @php($cancelled = \App\Support\CaseStage::isCancelled($record))
 
     <div class="route-page">
         <section class="route-card">
@@ -141,7 +142,7 @@
                     <h2 style="font-size:20px;">{{ $record->reference ?? '#'.$record->id }}</h2>
                     <p style="margin:4px 0 0;font-size:12px;color:#687787;">Most recently updated · {{ $record->updated_at->format('Y-m-d') }}</p>
                 </div>
-                <span class="status-pill" data-status="{{ $record->status }}">{{ $record->status ?? 'New' }}</span>
+                <span class="status-pill" data-status="{{ $record->status }}">{{ \App\Support\CaseStage::label($record) }}</span>
             </div>
 
             <section class="case-progress-card" aria-label="Case progress">
@@ -152,13 +153,13 @@
                             <circle class="ring-value" cx="50" cy="50" r="42"/>
                         </svg>
                         <div class="ring-copy">
-                            <strong>{{ $pct }}%</strong>
-                            <span>COMPLETE</span>
+                            <strong>{{ $cancelled ? '—' : $pct.'%' }}</strong>
+                            <span>{{ $cancelled ? 'CANCELLED' : 'COMPLETE' }}</span>
                         </div>
                     </div>
                     <div>
                         <div class="section-kicker" style="margin-bottom:2px;">CASE JOURNEY</div>
-                        <h3 style="margin:2px 0;color:#05014a;">{{ $pct === 100 ? 'Case complete' : $milestones[max(0, $activeSteps - 1)][1] }}</h3>
+                        <h3 style="margin:2px 0;color:#05014a;">{{ $cancelled ? 'Case cancelled' : ($pct === 100 ? 'Case complete' : $milestones[max(0, $activeSteps - 1)][1]) }}</h3>
                         <p style="margin:0;color:#64748b;font-size:12px;">{{ $activeSteps }} of {{ count($milestones) }} milestones reached</p>
                     </div>
                 </div>
@@ -172,7 +173,11 @@
                     @endforeach
                 </div>
                 <div style="margin-top:12px;padding-top:10px;border-top:1px solid #e3e9ef;font-size:11.5px;color:#64748b;">
-                    Current stage: <strong style="color:#05014a;">{{ $milestones[max(0, $activeSteps - 1)][1] }}</strong> · {{ $pct }}% complete
+                    @if($cancelled)
+                        Current stage: <strong style="color:#05014a;">Cancelled</strong>
+                    @else
+                        Current stage: <strong style="color:#05014a;">{{ $milestones[max(0, $activeSteps - 1)][1] }}</strong> · {{ $pct }}% complete
+                    @endif
                 </div>
             </section>
 
@@ -199,7 +204,7 @@
                 </div>
                 <div style="padding:13px;border:1px solid #d6e0e9;border-radius:11px;background:#f7f9fb;">
                     <small style="display:block;color:#718093;font-size:11px;">Current Status</small>
-                    <strong style="display:block;margin-top:5px;color:#05014a;font-size:13.5px;">{{ $record->status ?? 'New' }}</strong>
+                    <strong style="display:block;margin-top:5px;color:#05014a;font-size:13.5px;">{{ \App\Support\CaseStage::label($record) }}</strong>
                 </div>
             </div>
 

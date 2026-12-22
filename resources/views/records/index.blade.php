@@ -14,10 +14,13 @@
             @endif
         </div>
     </div>
+    @if($module === 'cases')
+        @include('records.partials.header-timer')
+    @endif
     @unless($module === 'cases')
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
             @php($createType = $module === 'contacts' ? request('type') : null)
-            @if($module === 'contacts' ? ($createType ? auth()->user()->canContact($createType, 'edit') : auth()->user()->canEdit('contacts')) : auth()->user()->canEdit($module))
+            @if($module === 'contacts' ? ($createType && auth()->user()->canContact($createType, 'edit')) : auth()->user()->canEdit($module))
             <a class="btn primary" href="/records/{{ $module }}/create{{ $createType ? '?type='.urlencode($createType) : '' }}">＋ {{ ['Diagnostic Company' => 'Add Diagnostic Company', 'Rehab Company' => 'Add Rehab Company', 'Expert' => 'Add Medical Expert', 'Solicitor' => 'Add Instructing Party'][$createType] ?? 'Create Record' }}</a>
             @endif
             <a class="btn" href="/records/{{ $module }}/export">Export CSV</a>
@@ -89,7 +92,15 @@
                     <input name="q" type="search" autocomplete="off" value="{{ request('q') }}" placeholder="Enter search term" aria-label="Search term" maxlength="100">
                     <button type="submit" class="case-search-submit">Search</button>
                 </div>
-                @if(isset($def['fields']['status']))
+                @if($module === 'cases')
+                    {{-- The same stages the Status column shows. --}}
+                    <select name="stage" class="medical-status-select" aria-label="Filter by case status" onchange="this.form.submit()">
+                        <option value="">All statuses</option>
+                        @foreach(array_keys(\App\Support\CaseStage::all()) as $stage)
+                            <option value="{{ $stage }}" @selected(request('stage') === $stage)>{{ $stage }}</option>
+                        @endforeach
+                    </select>
+                @elseif(isset($def['fields']['status']))
                     <select name="status" class="medical-status-select" aria-label="Filter by case status" onchange="this.form.submit()">
                         <option value="">All statuses</option>
                         @php($statusOptions = explode(',', substr($def['fields']['status'], 7)))
@@ -118,23 +129,14 @@
                         <div class="day-picker">
                             <input id="dailyCaseDate" name="day" type="date" value="{{ $selectedDay }}" onchange="this.form.submit()">
                             @if($selectedDay)
-                                <a class="day-clear" href="/records/cases{{ $dailyFilter !== 'all' ? '?daily='.$dailyFilter : '' }}" aria-label="Clear selected day" title="Clear selected day">✕ Clear</a>
+                                <a class="day-clear" href="/records/cases{{ $dailyFilter !== 'all' ? '?'.http_build_query(['daily' => $dailyFilter]) : '' }}" aria-label="Clear selected day" title="Clear selected day">✕ Clear</a>
                             @endif
                         </div>
                     </form>
                 </div>
                 <div class="daily-case-metrics">
-                    @foreach([
-                        ['all', 'ALL CASES'],
-                        ['new', 'NEW INSTRUCTIONS'],
-                        ['awaiting-appointment', 'AWAITING APPOINTMENT'],
-                        ['appointments', 'APPOINTMENTS'],
-                        ['awaiting-report', 'AWAITING REPORT'],
-                        ['report-received', 'REPORTS RECEIVED'],
-                        ['awaiting-payment', 'PAYMENT DUE'],
-                        ['paid-to-me', 'PAID TO ME'],
-                    ] as [$key, $label])
-                        <a class="daily-metric-card {{ $dailyFilter === $key ? 'selected' : '' }}" href="/records/cases?daily={{ $key }}{{ $selectedDay ? '&day='.$selectedDay : '' }}">
+                    @foreach(['all' => 'ALL CASES'] + array_combine(array_keys(\App\Support\CaseStage::all()), array_map('strtoupper', array_keys(\App\Support\CaseStage::all()))) as $key => $label)
+                        <a class="daily-metric-card {{ $dailyFilter === $key ? 'selected' : '' }}" href="/records/cases?{{ http_build_query(array_filter(['daily' => $key, 'day' => $selectedDay])) }}">
                             <b>{{ $dailyCounts[$key] ?? 0 }}</b>
                             <span>{{ $label }}</span>
                         </a>
@@ -150,8 +152,24 @@
         <div class="table-scroll">
             <table class="sample-table medical-case-table {{ $module === 'cases' ? 'is-cases' : (($kindList ?? false) ? 'is-kind' : 'is-records') }}">
                 <thead>
+                    @php($contactList = $module === 'contacts' && in_array(request('type'), ['Expert', 'Solicitor'], true) ? request('type') : null)
                     <tr>
-                        @if($kindList ?? false)
+                        @if($contactList === 'Expert')
+                            <th>Name</th>
+                            <th>Specialization</th>
+                            <th>Phone</th>
+                            <th>Status</th>
+                            <th>Created</th>
+                        @elseif($contactList === 'Solicitor')
+                            <th>Name</th>
+                            <th>Contact Person</th>
+                            <th>Email</th>
+                            <th>Phone</th>
+                            <th>SRA ID</th>
+                            <th>Status</th>
+                            <th>Projects Count</th>
+                            <th>Created</th>
+                        @elseif($kindList ?? false)
                             <th>Our Reference</th>
                             <th>Client's Name</th>
                             <th>Instructing Party</th>
@@ -172,7 +190,7 @@
                             <th>Report Type</th>
                             <th>Status</th>
                             <th>Progress</th>
-                        @elseif(! ($kindList ?? false))
+                        @elseif(! ($kindList ?? false) && ! $contactList)
                             <th>Name / Title</th>
                             <th>Status</th>
                             <th>Updated</th>
@@ -188,7 +206,35 @@
                         <tr data-row-href="/records/{{ $rowModule }}/{{ $record->id }}{{ ($kindList ?? false) && $rowModule !== 'cases' ? '/edit' : '' }}" tabindex="0"
                             aria-label="Open {{ $module === 'cases' ? 'case ' : '' }}{{ $record->reference ?? $record->title }}"
                             title="Click to open {{ $module === 'cases' ? 'case' : 'record' }}">
-                            @if($kindList ?? false)
+                            @if($contactList)
+                                @php($d = $record->data ?? [])
+                                @php($active = ($d['active'] ?? 'Yes') !== 'No')
+                                <td>
+                                    <strong>{{ $record->title }}</strong>
+                                    @if($contactList === 'Expert' ? ($d['email'] ?? null) : ($d['contact_person'] ?? null))
+                                        <small class="case-updated">{{ $contactList === 'Expert' ? $d['email'] : $d['contact_person'] }}</small>
+                                    @endif
+                                    @if($record->archived_at)
+                                        <small class="case-updated">Archived {{ $record->archived_at->format('Y-m-d') }}</small>
+                                    @endif
+                                </td>
+                                @if($contactList === 'Expert')
+                                    @php($spec = ($d['speciality'] ?? '') === 'Other' && ! empty($d['speciality_other']) ? $d['speciality_other'] : ($d['speciality'] ?? null))
+                                    <td>@if($spec)<span class="status-pill is-on">{{ $spec }}</span>@else - @endif</td>
+                                @else
+                                    <td>{{ $d['contact_person'] ?? '' ?: '-' }}</td>
+                                    <td>{{ $d['email'] ?? '' ?: '-' }}</td>
+                                @endif
+                                <td>{{ $d['phone'] ?? '' ?: '-' }}</td>
+                                @if($contactList === 'Solicitor')
+                                    <td>{{ $d['sra_id'] ?? '' ?: '-' }}</td>
+                                @endif
+                                <td><span class="status-pill {{ $active ? 'is-on' : 'is-off' }}">{{ $active ? 'Active' : 'Inactive' }}</span></td>
+                                @if($contactList === 'Solicitor')
+                                    <td>{{ $projectCounts[$record->title] ?? 0 }}</td>
+                                @endif
+                                <td>{{ $record->created_at?->format('d M Y') }}<small class="case-updated">{{ $record->created_at?->format('H:i') }}</small></td>
+                            @elseif($kindList ?? false)
                                 @php($d = $record->data ?? [])
                                 @php($isCase = $record->module === 'cases')
                                 @php($invoiceMinor = $isCase
@@ -227,13 +273,17 @@
                                 <td>{{ $record->data['instructing_party'] ?? '—' }}</td>
                                 <td>{{ $record->data['expert'] ?? '—' }}</td>
                                 <td>{{ $record->shown('report_type') ?? ($record->data['case_type'] ?? '—') }}</td>
-                                <td><span class="status-pill" data-status="{{ $record->status }}">{{ $record->status ?? 'New' }}</span></td>
+                                <td><span class="status-pill" data-status="{{ $record->status }}">{{ \App\Support\CaseStage::label($record) }}</span></td>
                                 <td>
+                                    @if(\App\Support\CaseStage::isCancelled($record))
+                                        <div class="case-row-progress"><strong>Cancelled</strong></div>
+                                    @else
                                     <div class="case-row-progress" role="progressbar" aria-label="Case progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $pct }}">
                                         <strong>{{ $pct }}%</strong><span><i style="width:{{ $pct }}%"></i></span>
                                     </div>
+                                    @endif
                                 </td>
-                            @elseif(! ($kindList ?? false))
+                            @elseif(! ($kindList ?? false) && ! $contactList)
                                 <td>{{ $record->title }}</td>
                                 <td><span class="status-pill">{{ $module === 'contacts' ? (['Solicitor' => 'Instructing Party'][$record->data['type'] ?? ''] ?? ($record->data['type'] ?? '—')) : ($record->status ?? ($record->data['type'] ?? '—')) }}</span></td>
                                 <td>{{ $record->updated_at->format('d M Y H:i') }}</td>
@@ -260,7 +310,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ $module === 'cases' ? 9 : (($kindList ?? false) ? 10 : 5) }}" style="text-align:center; padding: 24px; color: #687787;">
+                            <td colspan="{{ $module === 'cases' ? 9 : (($kindList ?? false) ? 10 : ['Expert' => 6, 'Solicitor' => 9][$contactList] ?? 5) }}" style="text-align:center; padding: 24px; color: #687787;">
                                 {{ $showArchived ? 'No archived records.' : 'No records found. Create a record to get started.' }}
                             </td>
                         </tr>

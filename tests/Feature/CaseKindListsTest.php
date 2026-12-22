@@ -58,7 +58,8 @@ class CaseKindListsTest extends TestCase
     public function test_medical_cases_list_shows_only_mld(): void
     {
         $this->seedCases();
-        $html = $this->flat('/records/cases');
+        // The header timer names the current case, whatever its kind; check the list itself.
+        $html = preg_replace('#<div class="case-time-tracker">.*?</script>#s', '', $this->flat('/records/cases'));
         $this->assertStringContainsString('MLD250278', $html);
         foreach (['RX0007', 'RX0006', 'DX1002'] as $ref) {
             $this->assertStringNotContainsString($ref, $html);

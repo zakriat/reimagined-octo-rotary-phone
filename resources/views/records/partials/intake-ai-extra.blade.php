@@ -61,7 +61,7 @@
         </label>
         <label>
             Report type
-            <select name="report_type" data-other-toggle="#instructionReportTypeOther">
+            <select name="report_type" data-other-toggle="#instructionReportTypeOther" data-searchable>
                 <option value="">Select report type</option>
                 @foreach(config('crm_lists.report_types') as $opt)
                     <option value="{{ $opt }}" @selected(old('report_type') === $opt)>{{ $opt }}</option>

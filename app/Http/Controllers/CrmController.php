@@ -140,6 +140,9 @@ class CrmController extends Controller
         if ($r->filled('status')) {
             $recentCasesQuery->where('status', $r->string('status'));
         }
+        if ($r->filled('stage')) {
+            \App\Support\CaseStage::filter($recentCasesQuery, (string) $r->string('stage'));
+        }
         $recentCases = $r->user()->canAccess('cases')
             ? $recentCasesQuery->latest('updated_at')->limit(10)->get()
             : collect();
@@ -269,6 +272,9 @@ class CrmController extends Controller
         if ($r->filled('status')) {
             $q->where('status', $r->string('status'));
         }
+        if ($module === 'cases' && $r->filled('stage')) {
+            \App\Support\CaseStage::filter($q, (string) $r->string('stage'));
+        }
 
         if ($module === 'contacts') {
             if ($r->filled('type')) {
@@ -295,16 +301,12 @@ class CrmController extends Controller
                     || ($c->due_date && $c->due_date->toDateString() === $selectedDay);
             };
 
-            $dailyCounts = [
-                'all' => $allCases->filter($dayFilterFn)->count(),
-                'new' => $allCases->filter(fn ($c) => $dayFilterFn($c) && $c->status === 'New')->count(),
-                'awaiting-appointment' => $allCases->filter(fn ($c) => $dayFilterFn($c) && $c->status === 'Active')->count(),
-                'appointments' => CrmRecord::where('module', 'appointments')->whereIn('case_id', $caseIds)->when($selectedDay, fn ($aq) => $aq->where('data->starts_at', 'like', $selectedDay.'%'))->count(),
-                'awaiting-report' => $allCases->filter(fn ($c) => $dayFilterFn($c) && $c->status === 'Awaiting report')->count(),
-                'report-received' => CrmRecord::where('module', 'reports')->whereIn('case_id', $caseIds)->where('status', 'Received')->when($selectedDay, fn ($rq) => $rq->whereDate('updated_at', $selectedDay))->count(),
-                'awaiting-payment' => CrmRecord::where('module', 'invoices')->whereIn('case_id', $caseIds)->whereNotIn('status', ['Paid', 'Void'])->when($selectedDay, fn ($iq) => $iq->whereDate('due_date', $selectedDay))->count(),
-                'paid-to-me' => $allCases->filter(fn ($c) => $dayFilterFn($c) && $c->status === 'Completed')->count(),
-            ];
+            // One card per case status (the old CRM's statuses), each filtering the table to those cases.
+            $dayCases = $allCases->filter($dayFilterFn);
+            $dailyCounts = ['all' => $dayCases->count()];
+            foreach (array_keys(\App\Support\CaseStage::all()) as $stage) {
+                $dailyCounts[$stage] = $dayCases->filter(fn ($c) => \App\Support\CaseStage::label($c) === $stage)->count();
+            }
 
             if ($selectedDay) {
                 $q->where(function ($dq) use ($selectedDay) {
@@ -314,14 +316,8 @@ class CrmController extends Controller
                 });
             }
 
-            if ($dailyFilter === 'new') {
-                $q->where('status', 'New');
-            } elseif ($dailyFilter === 'awaiting-appointment') {
-                $q->where('status', 'Active');
-            } elseif ($dailyFilter === 'awaiting-report') {
-                $q->where('status', 'Awaiting report');
-            } elseif ($dailyFilter === 'paid-to-me') {
-                $q->where('status', 'Completed');
+            if (\App\Support\CaseStage::status($dailyFilter)) {
+                \App\Support\CaseStage::filter($q, $dailyFilter);
             }
         }
 
@@ -340,7 +336,13 @@ class CrmController extends Controller
             ? CrmRecord::whereIn('case_id', $records->pluck('id'))->whereIn('module', ['invoices', 'appointments'])->get()->groupBy('case_id')
             : collect();
 
-        return view('records.index', compact('module', 'def', 'records', 'dailyCounts', 'selectedDay', 'dailyFilter', 'showArchived', 'archivedCount', 'linked', 'kindList'));
+        // IP list "Projects Count": cases store the IP by name, so match on the names on this page.
+        $projectCounts = $module === 'contacts' && $r->input('type') === 'Solicitor'
+            ? CrmRecord::where('module', 'cases')->whereIn('data->instructing_party', $records->pluck('title')->filter()->all())
+                ->get(['data'])->countBy(fn ($c) => $c->data['instructing_party'] ?? '')
+            : collect();
+
+        return view('records.index', compact('module', 'def', 'records', 'dailyCounts', 'selectedDay', 'dailyFilter', 'showArchived', 'archivedCount', 'linked', 'kindList', 'projectCounts'));
     }
 
     public function form(Request $r, string $module, ?int $id = null)
@@ -515,6 +517,16 @@ class CrmController extends Controller
                 'reference' => CrmRecord::nextCaseReference('MLD'),
                 'status' => 'New',
             ]);
+        }
+        if ($module === 'cases') {
+            // Staff pick the stage; the case status follows it when the stage is set or changed (CaseStage).
+            $stageStatus = \App\Support\CaseStage::status($r->input('stage'));
+            if ($stageStatus && (! $record->exists || $r->input('stage') !== ($record->data['stage'] ?? null))) {
+                $r->merge(['status' => $stageStatus]);
+            } elseif (! $record->exists && blank($r->input('stage')) && ($fromStatus = \App\Support\CaseStage::fromStatus($r->input('status')))) {
+                // A new case without a stage (New Instructions) starts at the stage of its status.
+                $r->merge(['stage' => $fromStatus]);
+            }
         }
         if (isset($rules['reference'])) {
             $rules['reference'][] = Rule::unique('crm_records', 'reference')->ignore($record->id);

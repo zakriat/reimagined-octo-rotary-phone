@@ -41,32 +41,69 @@ class WorkflowController extends Controller
         $monthDate = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
 
         $allowedModules = array_keys(array_filter(config('crm'), fn ($v, $k) => $r->user()->canAccess($k), ARRAY_FILTER_USE_BOTH));
-        $records = CrmRecord::whereIn('module', $allowedModules)->get();
+        // Blue: appointments, diagnostics, rehab. Red and green come from each case's own due dates (below).
+        $records = CrmRecord::whereIn('module', array_intersect($allowedModules, ['appointments', 'diagnostics', 'rehab']))->get();
+        $cases = in_array('cases', $allowedModules, true) ? CrmRecord::where('module', 'cases')->get()->keyBy('id') : collect();
 
-        $events = collect();
-        $eventsByDate = [];
+        $items = [];
+        $apptDays = []; // case id => days that already have an appointment record
         foreach ($records as $record) {
-            $rawDate = $record->data['starts_at'] ?? $record->data['scheduled_at'] ?? $record->data['due_date'] ?? null;
+            $rawDate = $record->data['starts_at'] ?? $record->data['scheduled_at'] ?? $record->data['due_date'] ?? $record->due_date?->toDateString();
             if (! $rawDate) {
                 continue;
             }
-            $dayKey = substr($rawDate, 0, 10);
-            $kind = match ($record->module) {
-                'appointments', 'diagnostics', 'rehab' => 'appt',
-                'invoices' => 'payment',
-                default => 'report',
-            };
-            $eventsByDate[$dayKey][] = [
-                'kind' => $kind,
-                'title' => $record->title,
-                'module' => $record->module,
-                'id' => $record->id,
-            ];
-            if (str_starts_with($rawDate, $month)) {
-                $events->push(['date' => $rawDate, 'record' => $record, 'kind' => $kind]);
+            $kind = 'appt';
+            $title = $record->title;
+            $hint = null;
+            if ($record->module === 'appointments') {
+                $apptDays[$record->case_id][substr($rawDate, 0, 10)] = true;
+                $case = $cases->get($record->case_id);
+                $time = strlen($rawDate) > 10 ? substr(str_replace('T', ' ', $rawDate), 11, 5) : null;
+                $title = trim(($time ? $time.' · ' : '').($case ? $case->reference.' · '.$case->title : $record->title));
+                $hint = 'Expert: '.$record->title;
             }
+            $items[] = ['date' => $rawDate, 'kind' => $kind, 'title' => $title, 'hint' => $hint, 'module' => $record->module, 'id' => $record->id,
+                'type' => config('crm.'.$record->module.'.label'), 'status' => $record->status];
         }
-        $events = $events->sortBy('date');
+        $canSeeMoney = in_array('invoices', $allowedModules, true);
+        foreach ($cases as $case) {
+            $d = $case->data ?? [];
+            $due = fn (string $key) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($d[$key] ?? '')) ? $d[$key] : null;
+            $name = $case->reference.' · '.$case->title;
+            // Red: Report Due (Report Tracking tab) until the report is received.
+            if (($day = $due('report_due')) && blank($d['report_received'] ?? null)) {
+                $items[] = ['date' => $day, 'kind' => 'report', 'title' => 'Report due · '.$name, 'hint' => ($d['expert'] ?? null) ? 'Expert: '.$d['expert'] : null,
+                    'module' => 'cases', 'id' => $case->id, 'type' => 'Report due', 'status' => \App\Support\CaseStage::label($case)];
+            }
+            // Red: report received but not yet sent to the instructing party, on the day it came in.
+            if (($day = $due('report_received')) && blank($d['report_sent_to_ip'] ?? null)) {
+                $items[] = ['date' => $day, 'kind' => 'report', 'title' => 'Send report to IP · '.$name, 'hint' => ($d['instructing_party'] ?? null) ? 'IP: '.$d['instructing_party'] : null,
+                    'module' => 'cases', 'id' => $case->id, 'type' => 'Send report to IP', 'status' => \App\Support\CaseStage::label($case)];
+            }
+            // Green: Financials tab due dates, until paid.
+            if ($canSeeMoney && ($day = $due('invoice_due_date')) && ! in_array($d['invoice_status'] ?? '', ['Paid', 'Void'], true)) {
+                $items[] = ['date' => $day, 'kind' => 'payment', 'title' => 'Invoice due · '.$name, 'hint' => $d['invoice_number'] ?? null,
+                    'module' => 'cases', 'id' => $case->id, 'type' => 'Invoice payment due', 'status' => ($d['invoice_status'] ?? '') ?: '—'];
+            }
+            if ($canSeeMoney && ($day = $due('expert_payment_due')) && blank($d['expert_paid_date'] ?? null)) {
+                $items[] = ['date' => $day, 'kind' => 'payment', 'title' => 'Expert payment due · '.$name, 'hint' => ($d['expert'] ?? null) ? 'Expert: '.$d['expert'] : null,
+                    'module' => 'cases', 'id' => $case->id, 'type' => 'Expert payment due', 'status' => 'Unpaid'];
+            }
+
+            // Blue: appointments entered only on the case form (no appointment record for that day).
+            $day = (string) ($case->data['appointment_date'] ?? '');
+            if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) || isset($apptDays[$case->id][$day])) {
+                continue;
+            }
+            $time = substr((string) ($case->data['appointment_time'] ?? ''), 0, 5);
+            $items[] = ['date' => trim($day.' '.$time), 'kind' => 'appt', 'title' => trim(($time ? $time.' · ' : '').$case->reference.' · '.$case->title),
+                'hint' => ($case->data['expert'] ?? null) ? 'Expert: '.$case->data['expert'] : null, 'module' => 'cases', 'id' => $case->id,
+                'type' => 'Appointment (case)', 'status' => \App\Support\CaseStage::label($case)];
+        }
+
+        $items = collect($items)->sortBy('date');
+        $eventsByDate = $items->groupBy(fn ($i) => substr($i['date'], 0, 10))->map->values()->all();
+        $events = $items->filter(fn ($i) => str_starts_with($i['date'], $month))->values();
 
         return view('calendar', compact('month', 'monthDate', 'events', 'eventsByDate'));
     }

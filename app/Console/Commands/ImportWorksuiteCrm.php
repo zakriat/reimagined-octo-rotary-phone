@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\CrmRecord;
+use App\Support\CaseStage;
 use App\Support\KindRecords;
 use App\Models\User;
 use App\Services\Worksuite\FileArchive;
@@ -559,13 +560,9 @@ class ImportWorksuiteCrm extends Command
         };
         $negligence = preg_match('/negligence|malpractice/', mb_strtolower(($accident ?? '').' '.($accidentOther ?? '').' '.$reportText));
 
-        $status = match ($p['case_status'] ?? 'new') {
-            'instructions_sent' => 'Active',
-            'appointment_scheduled', 'appointment_completed', 'report_received', 'amendment_requested' => 'Awaiting report',
-            'report_sent', 'completed' => 'Completed',
-            'cancelled' => 'Archived',
-            default => 'New',
-        };
+        // The old case status is kept as the case's stage; the status follows from it (config crm_lists.case_stages).
+        $stage = CaseStage::fromLegacy($p['case_status'] ?? 'new');
+        $status = CaseStage::status($stage) ?? 'New';
 
         $apptDate = $this->date($p['appointment_date'] ?? null);
         $apptTime = (($t = $this->clean($p['appointment_time'] ?? null)) && preg_match('/^(\d{1,2}):(\d{2})/', $t, $hm) ? sprintf('%02d:%s', $hm[1], $hm[2]) : null)
@@ -605,6 +602,7 @@ class ImportWorksuiteCrm extends Command
             'service_area' => $serviceArea,
             'case_type' => $negligence ? 'Clinical negligence' : 'Personal injury',
             'status' => $status,
+            'stage' => $stage,
             'notes' => $this->clean($p['case_history']),
             'past_medical_history' => $this->clean($p['previous_accident_history']),
             'expert' => $this->clean($p['expert_name']),

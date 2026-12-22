@@ -32,6 +32,7 @@ return [
             'file_handler_email' => 'email',
             'instructions_received' => 'date',
             'status' => 'select:New,Active,Awaiting report,Completed,Archived',
+            'stage' => 'select:New,Instructions,Appointment scheduled,Appointment completed,Report received,Report sent,Completed,Cancelled',
             'due_date' => 'date',
             'notes' => 'textarea',
             'past_medical_history' => 'textarea',

@@ -215,6 +215,10 @@ class Activity
         if ($key === 'notes') {
             return $module === 'cases' ? 'Case history' : 'Case notes';
         }
+        if ($module === 'cases' && in_array($key, ['stage', 'status'], true)) {
+            // Staff see the stage as the case's Status (as in the old CRM); the status it sets is its group.
+            return $key === 'stage' ? 'Status' : 'Status group';
+        }
         if (str_ends_with($key, '_other')) {
             return self::field($module, substr($key, 0, -6)).' (other)';
         }

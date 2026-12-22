@@ -32,7 +32,7 @@ class ReportTypeExpertiseTest extends TestCase
         $this->assertStringNotContainsString('<input name="report_type"', $html);
         // Report Type is a dropdown inside "More client and instruction details".
         $extra = substr($html, strpos($html, 'More client and instruction details'));
-        $this->assertMatchesRegularExpression('/<select name="report_type" data-other-toggle="#instructionReportTypeOther">/', $extra);
+        $this->assertMatchesRegularExpression('/<select name="report_type" data-other-toggle="#instructionReportTypeOther" data-searchable>/', $extra);
         $this->assertStringContainsString('<option value="Orthopaedic Surgeon"', $extra);
         $this->assertStringContainsString('name="report_type_other"', $extra);
         // "Other expert service" shows a Please specify box.

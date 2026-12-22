@@ -13,7 +13,7 @@
         <div class="ref">
             <span>Case reference</span>
             <b>{{ $record->reference ?? '#' . $record->id }}</b>
-            <span class="status-pill" data-status="{{ $record->status }}">{{ $record->status ?? 'New' }}</span>
+            <span class="status-pill" data-status="{{ $record->status }}">{{ \App\Support\CaseStage::label($record) }}</span>
         </div>
 
         @include('records.partials.case-timer')
@@ -60,7 +60,7 @@
         <div class="tab-pane" data-overview-pane="client" hidden>
             <section class="card">
                 <div class="headrow">
-                    <h2>Client Information</h2><span class="tag">Editable</span>
+                    <h2>Client Information</h2><span class="tag">Client record</span>
                 </div>
                 <div class="fieldgrid">
                     <label>Instructing Party
@@ -156,7 +156,7 @@
         <div class="tab-pane" data-overview-pane="details" hidden>
             <section class="card">
                 <div class="headrow">
-                    <h2>Case Details</h2><span class="tag">Editable</span>
+                    <h2>Case Details</h2><span class="tag">Medical Case</span>
                 </div>
                 @php($accidentTypes = config('crm_lists.accident_types'))
                 @php($reportTypes = config('crm_lists.report_types'))
@@ -178,11 +178,18 @@
                             @endif
                         </select>
                     </label>
-                    <label>Status <em>*</em>
-                        @php($curStatus = old('status', $record->data['status'] ?? $record->status ?? 'New'))
-                        <select name="status" required>
-                            @foreach(['New', 'Active', 'Awaiting report', 'Completed', 'Archived'] as $st)
-                                <option value="{{ $st }}" @selected($curStatus === $st)>{{ $st }}</option>
+                    {{-- Staff pick the stage (the old CRM's case status); the case status follows it on save (CaseStage).
+                    A case with no stage yet keeps its status until one is picked. --}}
+                    @php($curStatus = old('status', $record->data['status'] ?? $record->status ?? 'New'))
+                    @php($curStage = (string) old('stage', $record->data['stage'] ?? ''))
+                    <input type="hidden" name="status" value="{{ $curStatus }}">
+                    <label>Status
+                        <select name="stage">
+                            @if($curStage === '')
+                                <option value="" selected>{{ $curStatus }} (choose a status)</option>
+                            @endif
+                            @foreach(\App\Support\CaseStage::all() as $stage => $stageStatus)
+                                <option value="{{ $stage }}" @selected($curStage === $stage)>{{ $stage }}</option>
                             @endforeach
                         </select>
                     </label>
@@ -193,7 +200,7 @@
                 </div>
                 <div class="fieldgrid">
                     <label>Report Type
-                        <select name="report_type" data-other-toggle="#reportTypeOther">
+                        <select name="report_type" data-other-toggle="#reportTypeOther" data-searchable>
                             <option value="">Select Report Type</option>
                             @foreach($reportTypes as $opt)
                                 <option value="{{ $opt }}" @selected($curReportType === $opt)>{{ $opt }}</option>
@@ -312,10 +319,10 @@
             <section class="card more-details" data-collapsible>
                 <div class="headrow">
                     <h2>More Details</h2>
-                    <button type="button" class="btn more-details-toggle" data-collapse-toggle aria-expanded="false"
-                        aria-controls="moreDetailsBody">Expand <span aria-hidden="true">⌄</span></button>
+                    <button type="button" class="btn more-details-toggle" data-collapse-toggle aria-expanded="true"
+                        aria-controls="moreDetailsBody">Collapse <span aria-hidden="true">⌃</span></button>
                 </div>
-                <div id="moreDetailsBody" data-collapse-body hidden>
+                <div id="moreDetailsBody" data-collapse-body>
                     <div class="fieldgrid">
                         <label>Instructing Party Type
                             @php($curPartyType = old('party_type', $record->data['party_type'] ?? ''))
@@ -638,8 +645,7 @@
             <section class="card timeline">
                 <div class="headrow">
                     <h2>Case Timeline</h2>
-                    <span class="tag">{{ count($workflowSteps) }} of {{ count(\App\Support\CaseWorkflow::STEPS) }}
-                        steps</span>
+                    <span class="tag">Stage {{ count($workflowSteps) }} of {{ count(\App\Support\CaseWorkflow::STEPS) }}</span>
                 </div>
                 @foreach($workflowSteps as $step)
                     <div class="row workflow-step">
@@ -829,7 +835,6 @@
         <section class="card">
             <div class="headrow">
                 <h2>Diagnostics Information</h2>
-                <span class="tag">{{ strtoupper($diagSource) }}</span>
             </div>
             <input form="caseOverviewEditForm" type="hidden" name="diag_source_type" id="diagSourceTypeInput"
                 value="{{ $diagSourceSaved }}">
@@ -986,7 +991,6 @@
         <section class="card">
             <div class="headrow">
                 <h2>Rehabilitation Information</h2>
-                <span class="tag">{{ strtoupper($rehabSource) }}</span>
             </div>
             <input form="caseOverviewEditForm" type="hidden" name="rehab_source_type" id="rehabSourceTypeInput"
                 value="{{ $rehabSourceSaved }}">
@@ -1467,6 +1471,16 @@
                                 });
                             });
                         });
+                        // Left-menu links to a tab of this same case switch tab in place, so unsaved edits are kept.
+                        document.querySelectorAll('aside a[data-menu]').forEach((a) => {
+                            const link = new URL(a.href, location.href);
+                            const tab = link.searchParams.get('tab');
+                            if (!tab || link.pathname !== location.pathname) return;
+                            a.addEventListener('click', (e) => {
+                                const btn = document.querySelector(`[data-overview-tab="${CSS.escape(tab)}"]`);
+                                if (btn) { e.preventDefault(); btn.click(); }
+                            });
+                        });
                         // Open a tab from the link, e.g. ?tab=expert after booking an appointment or saving.
                         let rememberedTab = null;
                         try { rememberedTab = sessionStorage.getItem(tabMemoryKey); } catch (e) {}
@@ -1648,6 +1662,7 @@
             <h1 class="title">New Instructions</h1>
             <div class="subtitle">Record an instruction and open a case file after staff review.</div>
         </div>
+        @include('records.partials.header-timer')
     </div>
     <div class="route-page intake-page">
         <section class="route-card intake-card">

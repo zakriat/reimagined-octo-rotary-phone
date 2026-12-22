@@ -108,16 +108,20 @@ class CaseWorkflow
     }
 
     /**
-     * Case journey percentage (20/40/60/70/80/90/100), from the case's dates and payments.
-     * The highest milestone with evidence wins. Status is kept as a fallback so cases
-     * that only have a status set still show the stage they had before.
+     * Case journey percentage (20/40/60/70/80/90/100): the highest milestone with evidence (dates, and payments
+     * on the Financials tab), but never below the milestone of the case's status (as in the old CRM's flow).
      *
      * @param  Collection<int, CrmRecord>  $related  invoices/appointments linked to the case
      */
     public static function progressPercent(CrmRecord $case, Collection $related): int
     {
+        return max(self::evidencePercent($case, $related), CaseStage::progressFloor($case));
+    }
+
+    /** The highest milestone the case's dates and payments show. */
+    private static function evidencePercent(CrmRecord $case, Collection $related): int
+    {
         $data = $case->data ?? [];
-        $status = $case->status;
         $invoices = $related->where('module', 'invoices');
         $appointments = $related->where('module', 'appointments');
         $hasDate = fn (string $field) => self::isRealDate((string) ($data[$field] ?? ''));
@@ -127,7 +131,7 @@ class CaseWorkflow
         $paidToMe = $hasDate('expert_paid_date')
             || $saysPaid($data['expert_payment_status'] ?? '')
             || $invoices->contains(fn (CrmRecord $inv) => $saysPaid($inv->data['expert_payment_status'] ?? ''));
-        if ($paidToMe || in_array($status, ['Completed', 'Archived'], true)) {
+        if ($paidToMe) {
             return 100;
         }
 
@@ -144,11 +148,10 @@ class CaseWorkflow
             return 70;
         }
         if (($data['appointment_status'] ?? null) === 'Attended'
-            || $appointments->contains(fn (CrmRecord $a) => $a->status === 'Attended')
-            || $status === 'Awaiting report') {
+            || $appointments->contains(fn (CrmRecord $a) => $a->status === 'Attended')) {
             return 60;
         }
-        if (trim((string) ($data['appointment_date'] ?? '')) !== '' || $appointments->isNotEmpty() || $status === 'Active') {
+        if (trim((string) ($data['appointment_date'] ?? '')) !== '' || $appointments->isNotEmpty()) {
             return 40;
         }
 

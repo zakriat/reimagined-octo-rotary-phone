@@ -6,14 +6,15 @@
     $groups = ['created' => 'changes', 'updated' => 'changes', 'archived' => 'changes', 'restored' => 'changes', 'document' => 'documents', 'viewed' => 'documents'];
     $initials = fn (string $name) => \App\Support\Activity::initials($name);
     $shown = 3; // changes shown before "Show N more"
+    $startClosed = in_array($record->module ?? null, ['cases', 'rehab', 'diagnostics'], true); // long histories start folded
     $folds = collect($days)->flatMap(fn ($d) => $d['items'])->contains(fn ($i) => count($i['changes'] ?: $i['lines']) > $shown);
 @endphp
-<section class="route-card activity-card" data-activity>
+<section class="route-card activity-card{{ $startClosed && $total ? ' is-collapsed' : '' }}" data-activity>
     <div class="headrow activity-head">
         <h2>Activity History</h2>
         @if($total)
             <div class="activity-tools">
-            <button type="button" class="activity-toggle" data-activity-toggle aria-expanded="true" aria-controls="activity-entries"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Collapse</span></button>
+            <button type="button" class="activity-toggle" data-activity-toggle aria-expanded="{{ $startClosed ? 'false' : 'true' }}" aria-controls="activity-entries"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>{{ $startClosed ? 'Expand' : 'Collapse' }}</span></button>
             @if($folds)
                 <div class="activity-fold-all">
                     <button type="button" data-fold="open">Expand all</button>
@@ -33,7 +34,7 @@
     @if(! $total)
         <p class="activity-empty">No activity recorded yet.</p>
     @else
-        <div class="activity-entries" id="activity-entries">
+        <div class="activity-entries" id="activity-entries" @if($startClosed) hidden @endif>
         @foreach($days as $day)
             <div class="activity-day">
                 <h3 class="activity-day-label">{{ $day['label'] }}</h3>

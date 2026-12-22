@@ -26,17 +26,21 @@
 
         const trigger = document.createElement('button');
         trigger.type = 'button';
+        trigger.id = `${id}-btn`;
         trigger.className = 'search-select-trigger';
         trigger.setAttribute('aria-haspopup', 'listbox');
         trigger.setAttribute('aria-expanded', 'false');
         trigger.setAttribute('aria-controls', `${id}-list`);
         const label = select.id ? document.querySelector(`label[for="${CSS.escape(select.id)}"]`) : select.closest('label');
         if (label) {
+            // <label for="…"> clicks would open the hidden native list too; send them to this button.
+            if (label.htmlFor === select.id) label.htmlFor = trigger.id;
             if (!label.id) label.id = `${id}-label`;
             trigger.setAttribute('aria-labelledby', `${label.id} ${id}-value`);
         }
         trigger.innerHTML = `<span class="search-select-value" id="${id}-value"></span>`;
-        wrap.appendChild(trigger);
+        // Before the select, so a wrapping <label> forwards its clicks to this button, not the hidden native list.
+        wrap.insertBefore(trigger, select);
 
         const panel = document.createElement('div');
         panel.className = 'search-select-panel';
@@ -168,6 +172,8 @@
             else if (e.key === 'Tab') { close(false); }
         });
         list.addEventListener('mousedown', (e) => e.preventDefault());
+        // preventDefault stops a wrapping <label> re-clicking its control (which reopened a list).
+        panel.addEventListener('click', (e) => { if (e.target !== search) e.preventDefault(); });
         list.addEventListener('click', (e) => choose(e.target.closest('li')));
         list.addEventListener('mousemove', (e) => {
             const li = e.target.closest('li');
@@ -177,6 +183,8 @@
         // Keep the button in step with the real select, however its value changes.
         select.addEventListener('change', refreshLabel);
         select.addEventListener('focus', () => trigger.focus());
+        // Any click still reaching the hidden select opens this list rather than the browser's own.
+        select.addEventListener('click', (e) => { e.preventDefault(); open(); });
         select.addEventListener('invalid', () => trigger.classList.add('is-invalid'));
         select.addEventListener('change', () => trigger.classList.remove('is-invalid'));
         new MutationObserver(refreshLabel).observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'aria-invalid'] });
@@ -315,6 +323,7 @@
         });
         // Keep focus in the field while clicking the list.
         panel.addEventListener('mousedown', (e) => e.preventDefault());
+        panel.addEventListener('click', (e) => e.preventDefault());
         list.addEventListener('click', (e) => { const li = e.target.closest('li'); if (li) choose(li); });
         list.addEventListener('mousemove', (e) => { const li = e.target.closest('li'); if (li && items.indexOf(li) !== active) setActive(items.indexOf(li)); });
     }
