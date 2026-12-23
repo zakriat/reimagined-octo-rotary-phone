@@ -89,6 +89,22 @@ class DocumentPreviewTest extends TestCase
         $this->assertStringContainsString('id="docViewer"', $html);
     }
 
+    public function test_downloading_a_document_whose_file_is_missing_goes_back_with_a_message(): void
+    {
+        $id = $this->doc('lost.pdf');
+        $page = '/records/cases/'.$this->case->id.'/edit?tab=documents';
+        $this->get('/documents/'.$id)->assertOk();
+        Storage::disk('local')->delete('case-documents/'.$this->case->id.'/lost.pdf');
+
+        $this->from($page)->get('/documents/'.$id)->assertRedirect($page)->assertSessionHas('error');
+        $this->get($page)->assertOk()->assertSee('The file for “lost.pdf” is missing');
+
+        $contact = CrmRecord::create(['module' => 'contacts', 'title' => 'Dr A', 'created_by' => $this->admin->id,
+            'data' => ['type' => 'Expert', 'name' => 'Dr A', 'compliance_documents' => [['check' => 'CV', 'name' => 'cv.pdf', 'path' => 'contact-documents/gone.pdf']]]]);
+        $this->from('/records/contacts/'.$contact->id)->get('/contacts/'.$contact->id.'/documents/0')
+            ->assertRedirect('/records/contacts/'.$contact->id)->assertSessionHas('error');
+    }
+
     public function test_deleting_a_document_removes_its_preview(): void
     {
         Http::fake(['gotenberg.test/*' => Http::response('%PDF-1.7 converted', 200)]);

@@ -62,6 +62,12 @@ class CaseStage
             ->orWhere(fn ($q) => $q->whereNull('data->stage')->where('status', $stage)));
     }
 
+    /** Leave out cases whose appointment is already booked: their status is Active too. */
+    public static function withoutAppointment(\Illuminate\Database\Eloquent\Builder $query): void
+    {
+        $query->where(fn ($q) => $q->whereNull('data->stage')->orWhere('data->stage', '!=', 'Appointment scheduled'));
+    }
+
     /** The case's stage, or the stage its status stands for when it has none yet. */
     public static function of(CrmRecord $case): ?string
     {

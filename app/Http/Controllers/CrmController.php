@@ -98,7 +98,7 @@ class CrmController extends Controller
             ? CrmRecord::where('module', 'cases')->where('status', 'New')->count()
             : 0;
         $awaitingAppointment = $r->user()->canAccess('cases')
-            ? CrmRecord::where('module', 'cases')->where('status', 'Active')->count()
+            ? CrmRecord::where('module', 'cases')->where('status', 'Active')->tap(\App\Support\CaseStage::withoutAppointment(...))->count()
             : 0;
         $appointmentsThisWeek = $r->user()->canAccess('appointments')
             ? CrmRecord::where('module', 'appointments')->whereIn('status', ['Scheduled', 'Confirmed'])
@@ -799,6 +799,9 @@ class CrmController extends Controller
         $this->contactGate($r, $contact->data['type'] ?? null, 'view');
         $doc = $contact->data['compliance_documents'][$index] ?? null;
         abort_unless($doc && ! empty($doc['path']), 404);
+        if (! Storage::disk('local')->exists($doc['path'])) {
+            return $this->fileMissing($doc['name'] ?? 'document');
+        }
         $this->audit($r, 'Downloaded contact document', $contact->id);
 
         return Storage::disk('local')->download($doc['path'], $doc['name'] ?? 'document', ['X-Content-Type-Options' => 'nosniff']);
@@ -1185,9 +1188,18 @@ class CrmController extends Controller
         $doc = DB::table('documents')->find($id);
         abort_unless($doc, 404);
         $this->documentOwner($r, $doc->case_id);
+        if (! Storage::disk('local')->exists($doc->path)) {
+            return $this->fileMissing($doc->name);
+        }
         $this->audit($r, 'Downloaded document “'.$doc->name.'”', $doc->case_id);
 
         return Storage::disk('local')->download($doc->path, $doc->name, ['X-Content-Type-Options' => 'nosniff']);
+    }
+
+    /** Some documents imported from the old CRM are listed but their file was never in its archive. */
+    private function fileMissing(string $name)
+    {
+        return back()->with('error', 'The file for “'.$name.'” is missing, so it can’t be downloaded. Please upload it again.');
     }
 
     public function export(Request $r, string $module)

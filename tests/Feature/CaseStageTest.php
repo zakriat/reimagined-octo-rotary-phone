@@ -130,6 +130,20 @@ class CaseStageTest extends TestCase
             ->assertSee('MLD260911')->assertDontSee('MLD260910');
     }
 
+    public function test_a_booked_case_is_not_counted_as_awaiting_an_appointment(): void
+    {
+        $this->makeCase('MLD260930', 'Active', ['stage' => 'Appointment scheduled']);
+        $this->makeCase('MLD260931', 'Active', ['stage' => 'Instructions']);
+        $this->makeCase('MLD260932', 'Active'); // no stage yet
+        $this->makeCase('MLD260933', 'New', ['stage' => 'New']);
+
+        $tasks = collect($this->get('/')->assertOk()->assertSee('3 cases active or new')->viewData('taskQueue'));
+        $this->assertSame(2, $tasks->firstWhere('title', 'Cases awaiting appointment')['count']);
+
+        $listed = $this->get('/mi-reports?tab=appointment')->assertOk()->viewData('reportRecords')->pluck('reference')->sort()->values()->all();
+        $this->assertSame(['MLD260931', 'MLD260932'], $listed);
+    }
+
     public function test_snapshot_cards_count_and_filter_by_status(): void
     {
         $this->makeCase('MLD260920', 'Active', ['stage' => 'Appointment scheduled']);

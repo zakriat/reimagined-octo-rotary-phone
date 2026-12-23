@@ -145,7 +145,7 @@ class WorkflowController extends Controller
         } elseif ($r->user()->canAccess('cases')) {
             $q = CrmRecord::where('module', 'cases');
             if ($tab === 'appointment') {
-                $q->where('status', 'Active'); // same as the dashboard and case list counts
+                $q->where('status', 'Active')->tap(\App\Support\CaseStage::withoutAppointment(...)); // same as the dashboard count
             } elseif ($tab === 'report') {
                 $q->where('status', 'Awaiting report');
             } elseif ($tab === 'date') {

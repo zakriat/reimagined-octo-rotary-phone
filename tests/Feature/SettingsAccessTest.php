@@ -232,6 +232,14 @@ class SettingsAccessTest extends TestCase
         $user->refresh();
         $this->assertSame(['client', 'ip_handler', 'own', $firm->id, []], [$user->role, $user->portal_type, $user->portal_scope, $user->contact_id, $user->permissions]);
 
+        // "Every firm case" stays while the firm is the same, and is dropped when the handler moves firm.
+        $user->update(['portal_scope' => 'firm']);
+        $save(['role' => 'ip_handler', 'contact_id' => $firm->id])->assertSessionHasNoErrors();
+        $this->assertSame('firm', $user->fresh()->portal_scope);
+        $other = \App\Models\CrmRecord::create(['module' => 'contacts', 'title' => 'Other', 'created_by' => $this->admin->id, 'data' => ['name' => 'Other', 'type' => 'Solicitor']]);
+        $save(['role' => 'ip_handler', 'contact_id' => $other->id])->assertSessionHasNoErrors();
+        $this->assertSame('own', $user->fresh()->portal_scope);
+
         $save(['role' => 'client', 'case_id' => $case->id])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('case_access', ['user_id' => $user->id, 'case_id' => $case->id]);
         $this->assertNull($user->fresh()->contact_id);

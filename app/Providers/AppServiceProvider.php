@@ -36,6 +36,7 @@ class AppServiceProvider extends ServiceProvider
                             ->value('id');
                         $awaitingAppt = CrmRecord::where('module', 'cases')
                             ->whereIn('status', ['New', 'Active'])
+                            ->tap(\App\Support\CaseStage::withoutAppointment(...))
                             ->count();
                         if ($awaitingAppt > 0) {
                             $headerTasks[] = [

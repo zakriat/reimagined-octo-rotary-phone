@@ -150,10 +150,11 @@ class SettingsController extends Controller
         ]);
         $portalType = in_array($data['role'], ['ip_partner', 'ip_handler', 'client'], true) ? $data['role'] : null;
         $isIp = in_array($portalType, ['ip_partner', 'ip_handler'], true);
+        $sameFirm = $isIp && (int) $user->contact_id === (int) $data['contact_id'];
         $newEmail = $data['email'] !== $user->email;
         $newPassword = filled($data['password'] ?? null);
 
-        DB::transaction(function () use ($user, $data, $portalType, $isIp, $newEmail, $newPassword) {
+        DB::transaction(function () use ($user, $data, $portalType, $isIp, $sameFirm, $newEmail, $newPassword) {
             if ($newEmail || $newPassword) {
                 PasswordBroker::broker('invitations')->deleteToken($user); // an unused invitation link must stop working
             }
@@ -162,7 +163,8 @@ class SettingsController extends Controller
                 'email' => $data['email'],
                 'role' => $portalType ? 'client' : $data['role'],
                 'portal_type' => $portalType,
-                'portal_scope' => $portalType === 'ip_handler' ? ($user->portal_scope ?? 'own') : null,
+                // "Every firm case" was granted by the old firm: at a new firm the handler starts with their own cases.
+                'portal_scope' => $portalType === 'ip_handler' ? ($sameFirm ? ($user->portal_scope ?? 'own') : 'own') : null,
                 'portal_refused_at' => $portalType ? $user->portal_refused_at : null,
                 'contact_id' => $isIp ? $data['contact_id'] : null,
                 // A new Standard User starts with the usual permissions; the grid below changes them.
