@@ -154,7 +154,7 @@ class ClientPortalTest extends TestCase
     public function test_portal_shows_only_the_case_timeline(): void
     {
         $this->samCase->update(['data' => array_merge($this->samCase->data, ['appointment_date' => '2026-12-24', 'addendum_response_sent_to_ip' => '2026-12-28'])]);
-        CrmRecord::create(['module' => 'invoices', 'title' => 'INV-1', 'status' => 'Issued', 'case_id' => $this->samCase->id, 'created_by' => $this->admin->id, 'data' => ['invoice_date' => '2026-12-10', 'amount' => 450]]);
+        CrmRecord::create(['module' => 'invoices', 'title' => 'INV-1', 'status' => 'Issued', 'case_id' => $this->samCase->id, 'created_by' => $this->admin->id, 'data' => ['invoice_date' => '2026-12-10', 'amount' => 450.37]]);
         DB::table('case_notes')->insert(['case_id' => $this->samCase->id, 'user_id' => $this->admin->id, 'body' => 'Private staff note', 'created_at' => now(), 'updated_at' => now()]);
 
         $jane = User::factory()->create(['role' => 'client', 'portal_type' => 'client', 'active' => true]);
@@ -162,7 +162,7 @@ class ClientPortalTest extends TestCase
         $this->actingAs($jane)->get('/portal/'.$this->samCase->id)->assertOk()
             ->assertSee('Appointment Arranged')->assertSee('24 Dec 2026')->assertSee('Case Created')
             ->assertSee('Addendum/Part 35 Responses Sent to IP')->assertDontSee('with Invoice')
-            ->assertDontSee('Invoice Sent to IP')->assertDontSee('Private staff note')->assertDontSee('450')
+            ->assertDontSee('Invoice Sent to IP')->assertDontSee('Private staff note')->assertDontSee('450.37')
             ->assertDontSee('name="body"', false);
         $this->post('/portal/'.$this->samCase->id.'/messages', ['body' => 'Hi'])->assertNotFound();
 

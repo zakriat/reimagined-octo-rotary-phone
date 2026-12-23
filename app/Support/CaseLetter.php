@@ -172,7 +172,7 @@ class CaseLetter
         $rx = self::linked($case, 'rehab');
 
         return (object) [
-            'effective_treatment_type' => $rx?->shown('rehab_treatment_type') ?? $rx?->shown('rehab_treatment'),
+            'effective_treatment_type' => $rx?->shown('rehab_treatment_type') ?? $rx?->shown('rehab_treatment') ?? $case->shown('rehab_treatment_type'),
             'number_of_sessions' => self::first($rx?->data['rehab_sessions'] ?? null, $rx?->data['sessions'] ?? null, $case->data['rehab_sessions'] ?? null),
             'rehabCompany' => ($company = self::first($rx?->data['rehab_company'] ?? null, $rx?->data['provider'] ?? null,
                 $case->data['rehab_party_name'] ?? null, $case->data['rehab_company'] ?? null)) ? (object) ['party_name' => $company] : null,

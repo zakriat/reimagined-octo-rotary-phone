@@ -193,12 +193,6 @@
                             @endforeach
                         </select>
                     </label>
-                    <label id="accidentTypeOther" @if($curAccidentType !== 'Other') hidden @endif>Please Specify Accident
-                        Type<input name="accident_type_other"
-                            value="{{ old('accident_type_other', $record->data['accident_type_other'] ?? '') }}"
-                            placeholder="Enter custom accident type"></label>
-                </div>
-                <div class="fieldgrid">
                     <label>Report Type
                         <select name="report_type" data-other-toggle="#reportTypeOther" data-searchable>
                             <option value="">Select Report Type</option>
@@ -211,6 +205,11 @@
                             @endif
                         </select>
                     </label>
+                    {{-- After Report Type, so it lands in the middle column, right under Accident Type. --}}
+                    <label id="accidentTypeOther" @if($curAccidentType !== 'Other') hidden @endif>Please Specify Accident
+                        Type<input name="accident_type_other"
+                            value="{{ old('accident_type_other', $record->data['accident_type_other'] ?? '') }}"
+                            placeholder="Enter custom accident type"></label>
                     <label id="reportTypeOther" @if($curReportType !== 'Other') hidden @endif>Please Specify Report
                         Type<input name="report_type_other"
                             value="{{ old('report_type_other', $record->data['report_type_other'] ?? '') }}"

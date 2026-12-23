@@ -119,6 +119,15 @@ class CaseLettersTest extends TestCase
         }
     }
 
+    public function test_rehab_letter_uses_the_case_rehab_tab_when_there_is_no_linked_referral(): void
+    {
+        $case = $this->record('cases', ['client_name' => 'Jane Doe', 'rehab_treatment_type' => 'Other', 'rehab_treatment_other' => 'Equine therapy'], ['reference' => 'MLD250302']);
+
+        $html = $this->letter($case, 'instructions_letter_rehab');
+        $this->assertStringContainsString('INSTRUCTION LETTER FOR EQUINE THERAPY', $html);
+        $this->assertStringContainsString('We are writing to formally instruct the rehabilitation provider to arrange a course of Equine therapy', $html);
+    }
+
     public function test_missing_details_show_the_old_letters_fallback_text(): void
     {
         $case = $this->record('cases', ['client_name' => 'Jane Doe', 'expert' => 'TBC'], ['reference' => 'MLD250301']);

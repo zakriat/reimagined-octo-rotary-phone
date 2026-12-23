@@ -1803,6 +1803,7 @@ select:disabled { cursor: not-allowed; }
 
 /* Searchable dropdown (public/search-select.js) */
 .search-select { position: relative; width: 100%; min-width: 0; }
+:is(.fieldgrid, .intake-grid) > label > .search-select { margin-top: var(--label-gap); } /* same gap as plain fields */
 .search-select-native {
   position: absolute !important; inset: 0; width: 100% !important; height: 100% !important;
   opacity: 0; pointer-events: none; margin: 0 !important;
