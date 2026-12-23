@@ -57,6 +57,7 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
     Route::get('/settings/access', [SettingsController::class, 'accessPage']);
     Route::post('/settings/users/{user}/status', [SettingsController::class, 'status']);
     Route::post('/settings/users/{user}/invite', [SettingsController::class, 'resendInvite'])->middleware('throttle:10,1');
+    Route::post('/settings/users/{user}/edit', [SettingsController::class, 'updateUser'])->middleware('throttle:10,1');
     Route::post('/settings/users', [SettingsController::class, 'user']);
     Route::put('/settings/users/{user}', [SettingsController::class, 'access']);
     Route::post('/settings/company', [SettingsController::class, 'company']);

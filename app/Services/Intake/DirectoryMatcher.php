@@ -117,6 +117,25 @@ class DirectoryMatcher
         return implode(' ', $words);
     }
 
+    /** A person's name without its title: "Mr Mohammed Iqbal" becomes "Mohammed Iqbal". */
+    public static function withoutTitle(?string $name): string
+    {
+        return trim(preg_replace('/^(?:(?:dr|mr|mrs|ms|miss|prof|professor|sir)\b\.?\s+)+/i', '', trim(preg_replace('/\s+/', ' ', (string) $name))));
+    }
+
+    /** The Directory expert with this name, ignoring titles. Null when two experts differ only by title, so nobody is guessed. */
+    public static function expertNamed(iterable $experts, ?string $name): ?CrmRecord
+    {
+        $experts = collect($experts);
+        if ($exact = $experts->firstWhere('title', trim((string) $name))) {
+            return $exact;
+        }
+        $want = mb_strtolower(self::withoutTitle($name));
+        $found = $want === '' ? collect() : $experts->filter(fn ($c) => mb_strtolower(self::withoutTitle($c->title)) === $want);
+
+        return $found->count() === 1 ? $found->first() : null;
+    }
+
     /** "Dr Amelia J. Hart" and "Amelia Hart" become the same key. */
     public static function personKey(string $name): string
     {

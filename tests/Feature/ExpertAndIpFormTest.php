@@ -35,7 +35,7 @@ class ExpertAndIpFormTest extends TestCase
     public function test_expert_form_has_the_old_system_fields(): void
     {
         $html = $this->flat('/records/contacts/create?type=Expert');
-        foreach (['Professional Identity', 'Practice &amp; Contacts', 'Fee Rates &amp; Compliance', '<option value="Prof"', '<option value="Dr" selected>',
+        foreach (['Professional Identity', 'Practice &amp; Contacts', 'Fee Rates &amp; Compliance', '<option value="Prof"', '<option value="">No title</option>', '<option value="Dr" >',
             '<option value="Pain Management Specialist"', 'name="secretary_mobile"', 'value="Consulting Room Pictures"', 'name="compliance_files[CV]"',
             'Create &amp; create another'] as $text) {
             $this->assertStringContainsString($text, $html);

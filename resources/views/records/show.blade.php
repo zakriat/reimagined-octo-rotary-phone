@@ -181,30 +181,30 @@
                 </div>
             </section>
 
-            <div class="fieldgrid">
-                <div style="padding:13px;border:1px solid #d6e0e9;border-radius:11px;background:#f7f9fb;">
-                    <small style="display:block;color:#718093;font-size:11px;">IP Reference</small>
-                    <strong style="display:block;margin-top:5px;color:#05014a;font-size:13.5px;">{{ $record->data['ip_reference'] ?? '—' }}</strong>
+            <div class="case-detail-grid">
+                <div>
+                    <small>IP Reference</small>
+                    <strong>{{ $record->data['ip_reference'] ?? '—' }}</strong>
                 </div>
-                <div style="padding:13px;border:1px solid #d6e0e9;border-radius:11px;background:#f7f9fb;">
-                    <small style="display:block;color:#718093;font-size:11px;">Client</small>
-                    <strong style="display:block;margin-top:5px;color:#05014a;font-size:13.5px;">{{ $record->data['client_name'] ?? $record->title }}</strong>
+                <div>
+                    <small>Client</small>
+                    <strong>{{ $record->data['client_name'] ?? $record->title }}</strong>
                 </div>
-                <div style="padding:13px;border:1px solid #d6e0e9;border-radius:11px;background:#f7f9fb;">
-                    <small style="display:block;color:#718093;font-size:11px;">Instructing Party</small>
-                    <strong style="display:block;margin-top:5px;color:#05014a;font-size:13.5px;">{{ $record->data['instructing_party'] ?? '—' }}</strong>
+                <div>
+                    <small>Instructing Party</small>
+                    <strong>{{ $record->data['instructing_party'] ?? '—' }}</strong>
                 </div>
-                <div style="padding:13px;border:1px solid #d6e0e9;border-radius:11px;background:#f7f9fb;">
-                    <small style="display:block;color:#718093;font-size:11px;">Medical Expert</small>
-                    <strong style="display:block;margin-top:5px;color:#05014a;font-size:13.5px;">{{ $record->data['expert'] ?? '—' }}</strong>
+                <div>
+                    <small>Medical Expert</small>
+                    <strong>{{ $record->data['expert'] ?? '—' }}</strong>
                 </div>
-                <div style="padding:13px;border:1px solid #d6e0e9;border-radius:11px;background:#f7f9fb;">
-                    <small style="display:block;color:#718093;font-size:11px;">Report Type</small>
-                    <strong style="display:block;margin-top:5px;color:#05014a;font-size:13.5px;">{{ $record->shown('report_type') ?? ($record->data['case_type'] ?? '—') }}</strong>
+                <div>
+                    <small>Report Type</small>
+                    <strong>{{ $record->shown('report_type') ?? ($record->data['case_type'] ?? '—') }}</strong>
                 </div>
-                <div style="padding:13px;border:1px solid #d6e0e9;border-radius:11px;background:#f7f9fb;">
-                    <small style="display:block;color:#718093;font-size:11px;">Current Status</small>
-                    <strong style="display:block;margin-top:5px;color:#05014a;font-size:13.5px;">{{ \App\Support\CaseStage::label($record) }}</strong>
+                <div>
+                    <small>Current Status</small>
+                    <strong>{{ \App\Support\CaseStage::label($record) }}</strong>
                 </div>
             </div>
 
@@ -279,8 +279,17 @@
                     : (($record->data['type'] ?? '') === 'Diagnostic Company' ? ['name', 'type', 'contact_person', 'email', 'phone', 'address', 'postcode', 'active', 'specializations']
                     : (($record->data['type'] ?? '') === 'Expert' ? ['salutation', 'name', 'type', 'gmc_number', 'speciality', 'qualifications', 'practice_name', 'email', 'phone', 'mobile', 'secretary_email', 'secretary_phone', 'secretary_mobile', 'address', 'areas_of_expertise', 'standard_rate', 'urgent_rate', 'court_rate', 'compliance_checks', 'active', 'notes']
                     : (($record->data['type'] ?? '') === 'Solicitor' ? ['name', 'type', 'contact_person', 'email', 'phone', 'address', 'sra_id', 'reference_number', 'active', 'notes'] : null))))
-                @foreach($companyFields ? array_intersect_key($def['fields'], array_flip($companyFields)) : $def['fields'] as $key => $type)
+                {{-- Long text goes full width after the short fields; addresses are short, so they stay in a column. --}}
+                @php($isLong = fn ($type, $key) => $type === 'textarea' && ! str_ends_with($key, 'address'))
+                @foreach(collect($companyFields ? array_intersect_key($def['fields'], array_flip($companyFields)) : $def['fields'])->sortBy($isLong) as $key => $type)
                     @continue(in_array($key, \App\Models\CrmRecord::OTHER_FIELDS, true) || ($companyFields && str_ends_with($key, '_other')))
+                    @if($isLong($type, $key))
+                        <div class="field is-long">
+                            <div class="label">{{ ucwords(str_replace('_', ' ', $key)) }}</div>
+                            <div class="value">{{ $record->shown($key, '—') }}</div>
+                        </div>
+                        @continue
+                    @endif
                     <div class="field">
                         <div class="label">{{ ucwords(str_replace('_', ' ', $key)) }}</div>
                         <div class="value">

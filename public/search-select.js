@@ -115,11 +115,13 @@
             }
         };
 
+        const scroller = select.closest('.case-documents-list');
         const place = () => {
             // Open upwards when there is not enough room below.
             const rect = trigger.getBoundingClientRect();
             const below = window.innerHeight - rect.bottom;
-            wrap.classList.toggle('opens-up', below < 320 && rect.top > below);
+            // Inside a scrolling list always open downwards: the list can scroll to it (see open()).
+            wrap.classList.toggle('opens-up', !scroller && below < 320 && rect.top > below);
         };
 
         const open = () => {
@@ -132,6 +134,7 @@
             wrap.classList.add('is-open');
             trigger.setAttribute('aria-expanded', 'true');
             search.focus();
+            if (scroller) panel.scrollIntoView({ block: 'nearest' });
         };
 
         const close = (focusTrigger = true) => {

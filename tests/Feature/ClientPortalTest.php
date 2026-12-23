@@ -130,7 +130,7 @@ class ClientPortalTest extends TestCase
         Notification::fake();
         $this->actingAs($this->admin);
         $html = preg_replace('/\s+/', ' ', $this->get('/settings/access')->getContent());
-        $this->assertMatchesRegularExpression('/<option value="client"\s*>Client \(injured person\)<\/option>/', $html);
+        $this->assertMatchesRegularExpression('/<option value="client"\s*>Client<\/option>/', $html);
         $this->assertStringContainsString('data-name="Jane Doe" data-email="jane.doe@mail.test">MLD250279 · Jane Doe</option>', $html);
 
         $this->post('/settings/users', ['name' => 'Jane Doe', 'email' => 'jane@mail.test', 'role' => 'client'])->assertSessionHasErrors('case_id');

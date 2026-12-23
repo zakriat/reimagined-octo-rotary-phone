@@ -96,6 +96,33 @@ class CaseExpertAndPriorCasesTest extends TestCase
             str_replace('(not in directory)</option>', '(not in directory) </option>', $this->flatHtml('/records/cases/'.$legacy->id.'/edit')));
     }
 
+    public function test_expert_is_matched_without_the_title(): void
+    {
+        foreach (['Mr Mohammed Iqbal', 'Dr Sam Lee', 'Mr Sam Lee'] as $name) {
+            CrmRecord::create(['module' => 'contacts', 'title' => $name, 'status' => 'Active', 'created_by' => $this->admin->id, 'data' => ['name' => $name, 'type' => 'Expert']]);
+        }
+        foreach (['Mohammed Iqbal', 'Dr. mohammed  iqbal'] as $saved) {
+            $html = $this->flatHtml('/records/cases/'.$this->makeCase('Jane Doe', ['expert' => $saved])->id.'/edit');
+            $this->assertStringContainsString('<option value="Mr Mohammed Iqbal" selected', $html);
+            $this->assertStringNotContainsString('not in directory)', $html);
+        }
+        // Two experts that differ only by title: nobody is guessed. "TBC" isn't a missing expert.
+        $this->assertStringContainsString('Sam Lee (not in directory)', $this->flatHtml('/records/cases/'.$this->makeCase('A B', ['expert' => 'Sam Lee'])->id.'/edit'));
+        $this->assertStringNotContainsString('not in directory)', $this->flatHtml('/records/cases/'.$this->makeCase('C D', ['expert' => 'TBC'])->id.'/edit'));
+
+        $this->get('/records/cases?field=expert&q='.urlencode('Mr Mohammed Iqbal'))->assertOk()->assertSee('Jane Doe');
+    }
+
+    public function test_rehab_form_keeps_its_expert(): void
+    {
+        CrmRecord::create(['module' => 'contacts', 'title' => 'Mr Qamar Lodhi', 'status' => 'Active', 'created_by' => $this->admin->id, 'data' => ['name' => 'Mr Qamar Lodhi', 'type' => 'Expert']]);
+        foreach (['Qamar Lodhi' => ['Mr Qamar Lodhi', 'Mr Qamar Lodhi'], 'Dr Gone Away' => ['Dr Gone Away', 'Dr Gone Away (not in directory)'], 'TBC' => ['TBC', 'TBC']] as $saved => [$value, $label]) {
+            $rehab = CrmRecord::create(['module' => 'rehab', 'title' => 'Al', 'status' => 'Requested', 'created_by' => $this->admin->id, 'data' => ['client_name' => 'Al', 'expert' => $saved]]);
+            $html = $this->flatHtml('/records/rehab/'.$rehab->id.'/edit');
+            $this->assertMatchesRegularExpression('/<option value="'.$value.'" selected\s*>'.preg_quote($label, '/').'<\/option>/', $html);
+        }
+    }
+
     /** Page HTML with runs of whitespace collapsed, so checks don't depend on how the Blade file is line-wrapped. */
     private function flatHtml(string $url): string
     {

@@ -464,9 +464,10 @@ document.addEventListener('click', (e) => {
         document.querySelectorAll('.fieldgrid, .intake-grid, .directory-form-grid').forEach((grid) => {
             const rows = new Map();
             [...grid.children].forEach((item) => {
-                item.style.paddingTop = '';
                 const field = fieldOf(item);
-                if (!field || !item.offsetParent || item.classList.contains('upload-section')) return;
+                if (!field) return; // read-only boxes keep their own padding
+                item.style.paddingTop = '';
+                if (!item.offsetParent || item.classList.contains('upload-section')) return;
                 const top = Math.round(item.offsetTop);
                 rows.set(top, [...(rows.get(top) || []), [item, field]]);
             });

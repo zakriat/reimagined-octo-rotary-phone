@@ -36,8 +36,8 @@
                             <option value="{{ $ex->title }}" @selected(old('appt.expert') === $ex->title)>{{ $ex->title }}</option>
                         @endforeach
                         @php($caseExpert = $record->data['expert'] ?? '')
-                        @if($caseExpert !== '' && ! $experts->contains('title', $caseExpert))
-                            <option value="{{ $caseExpert }}">{{ $caseExpert }} (not in directory)</option>
+                        @if($caseExpert !== '' && ! \App\Services\Intake\DirectoryMatcher::expertNamed($experts, $caseExpert))
+                            <option value="{{ $caseExpert }}">{{ $caseExpert }}{{ in_array(strtolower($caseExpert), \App\Support\CaseLetter::NO_EXPERT, true) ? '' : ' (not in directory)' }}</option>
                         @endif
                     </select>
                 </label>

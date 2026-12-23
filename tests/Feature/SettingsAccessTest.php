@@ -183,4 +183,67 @@ class SettingsAccessTest extends TestCase
         // Keeping the same email is fine.
         $this->post('/profile', ['name' => 'Admin 2', 'email' => 'admin@mldoctors.com', 'current_password' => 'old-password-123'])->assertSessionHasNoErrors();
     }
+
+    public function test_admin_edits_a_users_details_and_password(): void
+    {
+        $this->admin->update(['password' => 'admin-password-123']);
+        $user = User::factory()->create(['name' => 'Sam', 'email' => 'sam@example.test', 'role' => 'staff', 'active' => true, 'password' => 'old-password-123', 'permissions' => ['cases'], 'invited_at' => now()]);
+        $token = \Illuminate\Support\Facades\Password::broker('invitations')->createToken($user);
+        \Illuminate\Support\Facades\DB::table('sessions')->insert(['id' => 'abc', 'user_id' => $user->id, 'payload' => '', 'last_activity' => time()]);
+        $url = '/settings/users/'.$user->id.'/edit';
+        $form = ['name' => 'Sam', 'email' => 'sam@example.test', 'role' => 'staff', 'current_password' => 'admin-password-123'];
+        $new = ['password' => 'brand-new-pass-456', 'password_confirmation' => 'brand-new-pass-456'];
+
+        $this->post($url, ['name' => 'X', 'current_password' => 'wrong'] + $form)->assertSessionHasErrorsIn('editUser', 'current_password');
+        $this->post($url, ['email' => $this->admin->email] + $form)->assertSessionHasErrorsIn('editUser', 'email');
+        $this->post($url, ['password' => 'short', 'password_confirmation' => 'short'] + $form)->assertSessionHasErrorsIn('editUser', 'password');
+        $this->post($url, ['password_confirmation' => 'different-pass-456'] + $form + $new)->assertSessionHasErrorsIn('editUser', 'password');
+        $this->assertSame('Sam', $user->fresh()->name);
+
+        // Name only: password, permissions and the invitation link stay as they were.
+        $this->post($url, ['name' => 'Samira'] + $form)->assertSessionHasNoErrors()->assertRedirect('/settings/access');
+        $user = $user->fresh();
+        $this->assertSame(['Samira', ['cases']], [$user->name, $user->permissions]);
+        $this->assertTrue(Hash::check('old-password-123', $user->password));
+        $this->assertTrue(\Illuminate\Support\Facades\Password::broker('invitations')->tokenExists($user, $token));
+        $this->assertDatabaseMissing('sessions', ['user_id' => $user->id]);
+
+        $this->post($url, ['email' => ' New@Example.test '] + $form + $new)->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'sam@example.test']);
+        $this->assertSame('new@example.test', $user->fresh()->email);
+        $this->assertTrue(Hash::check('brand-new-pass-456', $user->fresh()->password));
+
+        $this->post('/settings/users/'.$this->admin->id.'/edit', $form)->assertStatus(422);
+        $this->actingAs($user->fresh())->post('/settings/users/'.$this->admin->id.'/edit', $form)->assertForbidden();
+    }
+
+    public function test_admin_changes_a_users_login_type(): void
+    {
+        $this->admin->update(['password' => 'admin-password-123']);
+        $user = User::factory()->create(['email' => 'sam@example.test', 'role' => 'staff', 'active' => true, 'permissions' => ['financials']]);
+        $firm = \App\Models\CrmRecord::create(['module' => 'contacts', 'title' => 'Harris', 'created_by' => $this->admin->id, 'data' => ['name' => 'Harris', 'type' => 'Solicitor']]);
+        $case = \App\Models\CrmRecord::create(['module' => 'cases', 'title' => 'Jane Doe', 'reference' => 'MLD1', 'created_by' => $this->admin->id, 'data' => []]);
+        $save = fn (array $change) => $this->post('/settings/users/'.$user->id.'/edit', $change + ['name' => 'Sam', 'email' => 'sam@example.test', 'current_password' => 'admin-password-123']);
+
+        $save(['role' => 'ip_handler'])->assertSessionHasErrorsIn('editUser', 'contact_id');
+        $save(['role' => 'client'])->assertSessionHasErrorsIn('editUser', 'case_id');
+
+        $save(['role' => 'ip_handler', 'contact_id' => $firm->id])->assertSessionHasNoErrors();
+        $user->refresh();
+        $this->assertSame(['client', 'ip_handler', 'own', $firm->id, []], [$user->role, $user->portal_type, $user->portal_scope, $user->contact_id, $user->permissions]);
+
+        $save(['role' => 'client', 'case_id' => $case->id])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('case_access', ['user_id' => $user->id, 'case_id' => $case->id]);
+        $this->assertNull($user->fresh()->contact_id);
+
+        // Back to Standard User: usual starting permissions, no portal links left.
+        $save(['role' => 'staff'])->assertSessionHasNoErrors();
+        $user->refresh();
+        $this->assertSame(['staff', null], [$user->role, $user->portal_type]);
+        $this->assertNotContains('financials', $user->permissions);
+        $this->assertDatabaseMissing('case_access', ['user_id' => $user->id]);
+
+        $save(['role' => 'admin'])->assertSessionHasNoErrors();
+        $this->assertSame('admin', $user->fresh()->role);
+    }
 }

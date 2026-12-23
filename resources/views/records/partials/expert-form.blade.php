@@ -2,7 +2,7 @@
 @php($v = fn (string $key, $default = '') => old($key, $record->data[$key] ?? $default))
 @php($err = fn (string $key) => $errors->first($key) ?: $errors->first($key.'.*'))
 @php($titles = config('crm_lists.expert_titles'))
-@php($curTitle = $v('salutation', $record->exists ? '' : 'Dr'))
+@php($curTitle = $v('salutation'))
 @php($checks = (array) $v('compliance_checks', []))
 @php($docsByCheck = collect($record->data['compliance_documents'] ?? [])->map(fn ($d, $i) => $d + ['index' => $i])->keyBy(fn ($d) => $d['check'] ?? '_none_'.$d['index']))
 
@@ -21,9 +21,9 @@
             <h3 class="form-section-title">Professional Identity</h3>
             <div class="fieldgrid">
                 <div class="field">
-                    <label class="label" for="me_title">Title</label>
+                    <label class="label" for="me_title">Title (optional)</label>
                     <select id="me_title" name="salutation">
-                        <option value="">Select an option</option>
+                        <option value="">No title</option>
                         @foreach($titles as $t)
                             <option value="{{ $t }}" @selected($curTitle === $t)>{{ $t }}</option>
                         @endforeach
@@ -47,7 +47,7 @@
                     'otherNoun' => 'specialisation', 'required' => true, 'searchable' => true])
                 <div class="field">
                     <label class="label" for="me_quals">Qualifications</label>
-                    <input id="me_quals" name="qualifications" maxlength="255" value="{{ $v('qualifications') }}" placeholder="e.g. MBChB, MRCGP, FRCS">
+                    <input id="me_quals" name="qualifications" maxlength="1000" value="{{ $v('qualifications') }}" placeholder="e.g. MBChB, MRCGP, FRCS">
                 </div>
             </div>
             @if($err('speciality'))<small class="field-error">{{ $err('speciality') }}</small>@endif
@@ -92,7 +92,7 @@
                 </div>
                 <div class="field" style="grid-column: 1 / -1;">
                     <label class="label" for="me_areas">Areas Of Expertise</label>
-                    <textarea id="me_areas" name="areas_of_expertise" rows="3" placeholder="Areas of expertise and clinical interests">{{ $v('areas_of_expertise') }}</textarea>
+                    <textarea id="me_areas" name="areas_of_expertise" rows="8" placeholder="Areas of expertise and clinical interests">{{ $v('areas_of_expertise') }}</textarea>
                 </div>
             </div>
         </section>
@@ -125,12 +125,13 @@
             </div>
 
             <div class="compliance-uploads">
+                <p class="compliance-uploads-hint">Upload a document for each ticked check · PDF, Word, JPEG or PNG · 10 MB maximum</p>
                 @foreach(config('crm_lists.compliance_checks') as $i => $check)
                     @php($existing = $docsByCheck->get($check))
                     <div class="compliance-upload" data-compliance-upload="{{ $check }}" @unless(in_array($check, $checks, true)) hidden @endunless>
                         @include('records.partials.dropzone', ['name' => 'compliance_files['.$check.']', 'id' => 'me_doc_'.$i, 'label' => $check,
-                            'hint' => 'PDF, Word, JPEG or PNG · 10 MB maximum', 'accept' => '.pdf,.doc,.docx,.jpg,.jpeg,.png',
-                            'drop' => $existing ? 'Drop a file to replace it' : 'Drop the '.$check.' document here'])
+                            'accept' => '.pdf,.doc,.docx,.jpg,.jpeg,.png', 'compact' => true, 'empty' => $existing ? '' : null,
+                            'drop' => $existing ? 'Drop a file to replace it' : 'Drop the file here'])
                         @if($existing && $record->exists)
                             <a class="compliance-current" href="/contacts/{{ $record->id }}/documents/{{ $existing['index'] }}">Current file: {{ $existing['name'] ?? 'document' }} ↓</a>
                         @endif

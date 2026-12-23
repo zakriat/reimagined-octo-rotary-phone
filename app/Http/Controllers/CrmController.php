@@ -254,6 +254,8 @@ class CrmController extends Controller
                 } elseif (in_array($field, ['dob', 'date_of_birth'], true)) {
                     $q->where('data->date_of_birth', 'like', '%'.$term.'%');
                 } else {
+                    // An expert is found with or without the title ("Mr Mohammed Iqbal" / "Mohammed Iqbal").
+                    $term = $field === 'expert' ? \App\Services\Intake\DirectoryMatcher::withoutTitle($term) : $term;
                     $q->where('data->'.$field, 'like', '%'.$term.'%');
                 }
             } else {
@@ -480,8 +482,15 @@ class CrmController extends Controller
                 $type === 'money' => [$base, 'numeric', 'min:0', 'max:99999999', 'decimal:0,2'],
                 $type === 'number' => [$base, 'integer', 'min:0', 'max:10000'],
                 str_starts_with($type, 'list:') => [$base, 'array'],
-                default => [$base, 'string', 'max:'.($type === 'textarea' ? 10000 : 255)],
+                default => [$base, 'string', 'max:'.($type === 'textarea' ? 10000 : ($key === 'qualifications' ? 1000 : 255))],
             };
+        }
+        if ($record->exists && isset($rules['case_id']) && $record->case_id && (int) $r->input('case_id') === (int) $record->case_id) {
+            // Keeping the current link is always fine: imported appointments can belong to a rehab record.
+            $rules['case_id'] = ['required', 'integer'];
+        }
+        if ($module === 'appointments' && $record->exists && blank($record->data['starts_at'] ?? null)) {
+            $rules['starts_at'][0] = 'nullable'; // imported without a date: the rest can still be edited
         }
         foreach ($def['fields'] as $key => $type) {
             if (str_starts_with($type, 'list:')) {
@@ -576,14 +585,20 @@ class CrmController extends Controller
             'due_date' => $record->due_date?->format('Y-m-d'),
             'amount' => $record->amount_minor !== null ? $record->amount_minor / 100 : null,
         ]);
-        DB::transaction(function () use ($r, $module, $record, $data, $def, $wasNew, $before) {
+        // Columns the form has no field for keep their value; an appointment's due date follows its date.
+        $status = isset($def['fields']['status']) ? ($data['status'] ?? null) : ($record->status ?? ($module === 'contacts' ? 'Active' : null));
+        $dueDate = isset($def['fields']['due_date']) ? ($data['due_date'] ?? null) : $record->due_date;
+        if ($module === 'appointments' && $dueDate && ! empty($data['starts_at'])) {
+            $dueDate = \Carbon\Carbon::parse($data['starts_at'])->toDateString();
+        }
+        DB::transaction(function () use ($r, $module, $record, $data, $def, $wasNew, $before, $status, $dueDate) {
             $record->fill([
                 'module' => $module,
                 'case_id' => $data['case_id'] ?? null,
                 'reference' => $data['reference'] ?? $record->reference,
                 'title' => $data['client_name'] ?? $data['name'] ?? $data['title'] ?? $data['reference'] ?? $data['expert'] ?? 'Appointment',
-                'status' => $data['status'] ?? null,
-                'due_date' => $data['due_date'] ?? null,
+                'status' => $status,
+                'due_date' => $dueDate,
                 'amount_minor' => isset($data['amount']) ? (int) round((float) $data['amount'] * 100) : null,
                 'data' => array_merge($record->data ?? [], $data),
             ]);
@@ -703,7 +718,7 @@ class CrmController extends Controller
             'mobile' => 'nullable|string|max:255',
             'speciality' => 'nullable|string|max:255',
             'gmc_number' => 'nullable|string|max:255',
-            'qualifications' => 'nullable|string|max:255',
+            'qualifications' => 'nullable|string|max:1000',
             'practice_name' => 'nullable|string|max:255',
             'secretary_email' => 'nullable|email|max:254',
             'secretary_phone' => 'nullable|string|max:255',

@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\CrmRecord;
+use App\Services\Intake\DirectoryMatcher;
 use Illuminate\Support\Carbon;
 
 /**
@@ -22,7 +23,7 @@ class CaseLetter
     ];
 
     /** Expert names that mean "nobody yet". */
-    private const NO_EXPERT = ['tbc', 'unassigned expert', 'to be confirmed'];
+    public const NO_EXPERT = ['tbc', 'unassigned expert', 'to be confirmed'];
 
     public static function data(CrmRecord $case): array
     {
@@ -147,8 +148,8 @@ class CaseLetter
         if (! $name || in_array(strtolower($name), self::NO_EXPERT, true)) {
             return null;
         }
-        $contact = CrmRecord::where('module', 'contacts')->where('data->type', 'Expert')->get(['id', 'data'])
-            ->first(fn ($c) => in_array(strtolower($name), [strtolower($c->data['name'] ?? ''), strtolower(preg_replace('/^\S+\s+/', '', $c->data['name'] ?? ''))], true));
+        $experts = CrmRecord::where('module', 'contacts')->where('data->type', 'Expert')->get(['id', 'title', 'data']);
+        $contact = DirectoryMatcher::expertNamed($experts, $name);
         $display = self::text($contact?->data['name'] ?? null) ?? $name;
 
         return (object) ['title' => null, 'name' => $display, 'display_name' => $display, 'address' => null,

@@ -29,7 +29,7 @@
         @if(!empty($badge))<span class="source-private">{{ $badge }}</span>@endif
     </div>
     @endif
-    <div class="dropzone" data-dropzone role="button" tabindex="0" aria-label="{{ $drop ?? 'Choose or drop a file' }}" aria-describedby="{{ $id }}_list">
+    <div class="dropzone" data-dropzone role="button" tabindex="0" aria-label="{{ ($dzCompact ? $label.': ' : '').($drop ?? 'Choose or drop a file') }}" aria-describedby="{{ $id }}_list">
         <input id="{{ $id }}" name="{{ $name }}" type="file" accept="{{ $accept }}" class="dropzone-input" data-dropzone-input
             data-empty="{{ $dzEmpty }}"
             @if(!empty($form)) form="{{ $form }}" @endif

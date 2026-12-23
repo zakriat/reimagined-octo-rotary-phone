@@ -381,12 +381,13 @@
 
                 <div class="fieldgrid">
                     @php($currentExpert = old('expert', $record->data['expert'] ?? $record->data['medical_expert'] ?? ''))
+                    @php($currentExpertRecord = \App\Services\Intake\DirectoryMatcher::expertNamed($experts, $currentExpert))
                     <div class="field span-2">
                         <label class="label" for="exp_name">Expert Name</label>
                         <select id="exp_name" name="expert" data-expert-select>
                             <option value="">Select Expert</option>
                             @foreach($experts as $ex)
-                                <option value="{{ $ex->title }}" @selected($currentExpert === $ex->title)
+                                <option value="{{ $ex->title }}" @selected($currentExpertRecord?->id === $ex->id)
                                     data-speciality="{{ $ex->data['speciality'] ?? '' }}"
                                     data-gmc="{{ $ex->data['gmc_number'] ?? '' }}"
                                     data-standard-rate="{{ $ex->data['standard_rate'] ?? '' }}"
@@ -396,8 +397,8 @@
                             @endforeach
                             {{-- Keep an expert saved on the case even if they are not (or no longer) in the directory,
                             so saving doesn't clear it. --}}
-                            @if($currentExpert !== '' && !$experts->contains('title', $currentExpert))
-                                <option value="{{ $currentExpert }}" selected>{{ $currentExpert }} (not in directory)
+                            @if($currentExpert !== '' && ! $currentExpertRecord)
+                                <option value="{{ $currentExpert }}" selected>{{ $currentExpert }}{{ in_array(strtolower($currentExpert), \App\Support\CaseLetter::NO_EXPERT, true) ? '' : ' (not in directory)' }}
                                 </option>
                             @endif
                         </select>
@@ -1345,8 +1346,8 @@
                     </div>
 
                     <div class="tab-pane" data-overview-pane="documents" hidden>
-                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:14px;">
-                            <section class="card">
+                        <div class="case-documents">
+                            <section class="card case-documents-uploaded">
                                 <div class="headrow">
                                     <h2>Uploaded Case Documents</h2><span class="tag">{{ $documents->count() }} files</span>
                                 </div>
@@ -1368,6 +1369,7 @@
                                     @csrf
                                     @method('DELETE')
                                 </form>
+                                <div class="case-documents-list">
                                 @forelse($documents as $doc)
                                     <div class="document-row">
                                         <span class="document-symbol" aria-hidden="true">▤</span>
@@ -1393,6 +1395,7 @@
                                 @empty
                                     <p style="color:#687787;font-size:12px;">No documents uploaded yet.</p>
                                 @endforelse
+                                </div>
                             </section>
 
                             <section class="card">
@@ -2153,11 +2156,17 @@
                     </div>
                     <div class="field">
                         <label class="label" for="rx_expert">Medical Expert</label>
+                        @php($rxExpert = trim((string) old('expert', $record->data['expert'] ?? '')))
+                        @php($rxExpertRecord = \App\Services\Intake\DirectoryMatcher::expertNamed($experts, $rxExpert))
                         <select id="rx_expert" name="expert">
                             <option value="">Select medical expert</option>
                             @foreach($experts as $ex)
-                                <option value="{{ $ex->title }}" @selected(old('expert', $record->data['expert'] ?? '') === $ex->title)>{{ $ex->title }}</option>
+                                <option value="{{ $ex->title }}" @selected($rxExpertRecord?->id === $ex->id)>{{ $ex->title }}</option>
                             @endforeach
+                            {{-- Keep a saved expert who isn't in the directory, so saving doesn't clear them. --}}
+                            @if($rxExpert !== '' && ! $rxExpertRecord)
+                                <option value="{{ $rxExpert }}" selected>{{ $rxExpert }}{{ in_array(strtolower($rxExpert), \App\Support\CaseLetter::NO_EXPERT, true) ? '' : ' (not in directory)' }}</option>
+                            @endif
                         </select>
                     </div>
                     <div class="field">

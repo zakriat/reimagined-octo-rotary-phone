@@ -91,6 +91,33 @@ class StandardUserCrudTest extends TestCase
         $this->get($listUrl)->assertSee($record->title);
     }
 
+    public function test_saving_an_imported_record_keeps_what_its_form_does_not_show(): void
+    {
+        $this->actingAs(User::where('role', 'admin')->first());
+        $make = fn (array $attrs) => CrmRecord::create($attrs + ['created_by' => $this->staff->id]);
+        $expert = $make(['module' => 'contacts', 'title' => 'Mr Qamar Lodhi', 'status' => 'Active', 'data' => ['name' => 'Mr Qamar Lodhi', 'type' => 'Expert']]);
+        $long = str_repeat('FRCS ', 90);
+        $this->put('/records/contacts/'.$expert->id, ['name' => 'Mr Qamar Lodhi', 'type' => 'Expert', 'qualifications' => $long])->assertSessionHasNoErrors();
+        $this->assertSame('Active', $expert->fresh()->status);
+
+        // Rehab: the expert is matched without the title, so saving doesn't clear it.
+        $rehab = $make(['module' => 'rehab', 'reference' => 'RX250001', 'title' => 'Al', 'status' => 'New', 'data' => ['client_name' => 'Al', 'expert' => 'Qamar Lodhi']]);
+        $this->assertMatchesRegularExpression('/<option value="Mr Qamar Lodhi"\s+selected/', $this->get('/records/rehab/'.$rehab->id.'/edit')->getContent());
+
+        // Appointments imported onto a rehab record, with and without a date.
+        $undated = $make(['module' => 'appointments', 'case_id' => $rehab->id, 'title' => 'Al', 'status' => 'Scheduled', 'data' => ['expert' => 'Qamar Lodhi']]);
+        $this->get('/records/appointments/'.$undated->id.'/edit')->assertOk()->assertSee('<option value="'.$rehab->id.'" selected>', false);
+        $this->put('/records/appointments/'.$undated->id, ['case_id' => $rehab->id, 'status' => 'Cancelled'])->assertSessionHasNoErrors();
+        $this->assertSame('Cancelled', $undated->fresh()->status);
+        $dated = $make(['module' => 'appointments', 'case_id' => $this->case->id, 'title' => 'Al', 'status' => 'Scheduled', 'due_date' => '2026-02-01', 'data' => ['starts_at' => '2026-02-01T10:00']]);
+        $this->put('/records/appointments/'.$dated->id, ['case_id' => $this->case->id, 'status' => 'Scheduled', 'starts_at' => '2026-02-05T10:00'])->assertSessionHasNoErrors();
+        $this->assertSame('2026-02-05', $dated->fresh()->due_date->toDateString());
+        $this->put('/records/appointments/'.$dated->id, ['case_id' => $this->case->id, 'status' => 'Scheduled', 'starts_at' => ''])->assertSessionHasErrors('starts_at');
+
+        $invoice = $make(['module' => 'invoices', 'case_id' => $this->case->id, 'reference' => 'INV-1', 'title' => 'INV-1', 'status' => 'Draft', 'data' => ['account_code' => '220']]);
+        $this->assertMatchesRegularExpression('/<option value="220"\s+selected/', $this->get('/records/invoices/'.$invoice->id.'/edit')->getContent());
+    }
+
     public function test_new_case_page_suggests_the_next_mld_reference(): void
     {
         $archived = CrmRecord::create(['module' => 'cases', 'reference' => 'MLD250280', 'title' => 'Archived', 'created_by' => $this->staff->id, 'data' => []]);

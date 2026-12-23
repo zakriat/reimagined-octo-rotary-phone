@@ -126,6 +126,68 @@ class SettingsController extends Controller
         return true;
     }
 
+    /**
+     * Edit another user's name, email, login type and (optionally) password. The Super Admin confirms with their own
+     * password; the user is signed out everywhere.
+     */
+    public function updateUser(Request $r, User $user)
+    {
+        $this->admin($r);
+        abort_if($user->id === $r->user()->id, 422, 'Change your own details in My Profile.');
+        $r->merge(['email' => strtolower(trim((string) $r->input('email')))]);
+        $data = $r->validateWithBag('editUser', [
+            'name' => 'required|string|max:255',
+            'email' => ['required', 'email', 'max:254', Rule::unique('users', 'email')->ignore($user->id)],
+            'role' => ['required', Rule::in(['admin', 'staff', 'ip_partner', 'ip_handler', 'client'])],
+            'contact_id' => [...$this->firmRule(), Rule::requiredIf(fn () => in_array($r->input('role'), ['ip_partner', 'ip_handler'], true))],
+            'case_id' => ['required_if:role,client', 'nullable', 'integer', Rule::exists('crm_records', 'id')->where('module', 'cases')->whereNull('archived_at')],
+            'password' => ['nullable', 'string', 'confirmed', Password::min(12)],
+            'current_password' => 'required|current_password',
+        ], [
+            'contact_id.required' => 'Choose the instructing party (firm).',
+            'case_id.required_if' => 'Choose the client’s case.',
+            'current_password.current_password' => 'Your own password is not correct. Nothing was changed.',
+        ]);
+        $portalType = in_array($data['role'], ['ip_partner', 'ip_handler', 'client'], true) ? $data['role'] : null;
+        $isIp = in_array($portalType, ['ip_partner', 'ip_handler'], true);
+        $newEmail = $data['email'] !== $user->email;
+        $newPassword = filled($data['password'] ?? null);
+
+        DB::transaction(function () use ($user, $data, $portalType, $isIp, $newEmail, $newPassword) {
+            if ($newEmail || $newPassword) {
+                PasswordBroker::broker('invitations')->deleteToken($user); // an unused invitation link must stop working
+            }
+            $changes = [
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'role' => $portalType ? 'client' : $data['role'],
+                'portal_type' => $portalType,
+                'portal_scope' => $portalType === 'ip_handler' ? ($user->portal_scope ?? 'own') : null,
+                'portal_refused_at' => $portalType ? $user->portal_refused_at : null,
+                'contact_id' => $isIp ? $data['contact_id'] : null,
+                // A new Standard User starts with the usual permissions; the grid below changes them.
+                'permissions' => $data['role'] !== 'staff' ? [] : ($user->role === 'staff' ? $user->permissions : $this->withView(config('crm_access.new_user_defaults'))),
+            ];
+            if ($newPassword) {
+                $changes += ['password' => $data['password'], 'remember_token' => Str::random(60), 'invited_at' => null];
+            }
+            $user->forceFill($changes)->save();
+
+            $links = DB::table('case_access')->where('user_id', $user->id);
+            if ($portalType !== 'client') {
+                $links->delete();
+            } elseif (! (clone $links)->where('case_id', $data['case_id'])->exists()) {
+                $links->delete();
+                DB::table('case_access')->insert(['case_id' => $data['case_id'], 'user_id' => $user->id]);
+            }
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        });
+
+        return redirect('/settings/access')->with('success', $user->name.' updated. They have been signed out'
+            .($newPassword ? ' and need the new password to sign in.' : '.')
+            .($newEmail && ! $newPassword && $user->invited_at ? ' Use “Resend invitation” to send the link to the new email.' : ''));
+    }
+
     /** Approve (active = 1) or deactivate an account. */
     public function status(Request $r, User $user)
     {

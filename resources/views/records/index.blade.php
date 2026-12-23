@@ -150,9 +150,9 @@
         @endif
 
         <div class="table-scroll">
-            <table class="sample-table medical-case-table {{ $module === 'cases' ? 'is-cases' : (($kindList ?? false) ? 'is-kind' : 'is-records') }}">
+            @php($contactList = $module === 'contacts' && in_array(request('type'), ['Expert', 'Solicitor'], true) ? request('type') : null)
+            <table class="sample-table medical-case-table {{ $module === 'cases' ? 'is-cases' : (($kindList ?? false) ? 'is-kind' : (['Expert' => 'is-experts', 'Solicitor' => 'is-ips'][$contactList] ?? 'is-records')) }}">
                 <thead>
-                    @php($contactList = $module === 'contacts' && in_array(request('type'), ['Expert', 'Solicitor'], true) ? request('type') : null)
                     <tr>
                         @if($contactList === 'Expert')
                             <th>Name</th>
@@ -211,8 +211,8 @@
                                 @php($active = ($d['active'] ?? 'Yes') !== 'No')
                                 <td>
                                     <strong>{{ $record->title }}</strong>
-                                    @if($contactList === 'Expert' ? ($d['email'] ?? null) : ($d['contact_person'] ?? null))
-                                        <small class="case-updated">{{ $contactList === 'Expert' ? $d['email'] : $d['contact_person'] }}</small>
+                                    @if($contactList === 'Expert' && ($d['email'] ?? null))
+                                        <small class="case-updated">{{ $d['email'] }}</small>
                                     @endif
                                     @if($record->archived_at)
                                         <small class="case-updated">Archived {{ $record->archived_at->format('Y-m-d') }}</small>

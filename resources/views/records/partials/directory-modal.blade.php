@@ -35,11 +35,11 @@
         <div class="directory-form-section">
             <h4>Professional Identity</h4>
             <div class="directory-form-grid">
-                <label>Title<select name="salutation">@foreach(config('crm_lists.expert_titles') as $t)<option>{{ $t }}</option>@endforeach</select></label>
+                <label>Title (optional)<select name="salutation"><option value="">No title</option>@foreach(config('crm_lists.expert_titles') as $t)<option>{{ $t }}</option>@endforeach</select></label>
                 <label>Full Name <em>*</em><input name="name" required maxlength="255"></label>
                 <label>GMC Number<input name="gmc_number" placeholder="e.g. 1234567" maxlength="255"></label>
                 <label>Specialization<select name="speciality"><option value="">Select an option</option>@foreach(collect(config('crm_lists.specialisations'))->reject(fn ($sp) => $sp === 'Other') as $sp)<option>{{ $sp }}</option>@endforeach</select></label>
-                <label>Qualifications / Degrees<input name="qualifications" placeholder="e.g. MBChB, MRCGP, FRCS" maxlength="255"></label>
+                <label>Qualifications / Degrees<input name="qualifications" placeholder="e.g. MBChB, MRCGP, FRCS" maxlength="1000"></label>
                 <label class="directory-toggle-field"><input name="active" type="checkbox" value="1" checked> Active in Expert Directory</label>
             </div>
         </div>

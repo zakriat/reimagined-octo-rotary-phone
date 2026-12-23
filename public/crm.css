@@ -1381,6 +1381,12 @@ aside { height: 100vh; }
   .medical-case-table.is-cases :is(th, td):nth-child(8) { display: none; }
 }
 
+/* Instructing party and expert lists: long names and emails wrap instead of pushing the last columns out of view. */
+.medical-case-table.is-ips td:nth-child(-n+3), .medical-case-table.is-experts td:nth-child(-n+2) { white-space: normal; overflow-wrap: anywhere; min-width: 110px; }
+.medical-case-table.is-ips th:nth-child(7) { white-space: normal; }
+@media (max-width: 1280px) { .medical-case-table.is-ips :is(th, td):nth-child(5) { display: none; } }
+@media (max-width: 1100px) { .medical-case-table.is-ips :is(th, td):is(:nth-child(2), :nth-child(8)) { display: none; } }
+
 /* Tablets: sidebar becomes the slide-out menu so the page gets the full width. */
 @media (max-width: 900px) {
   .mobile-menu-toggle {
@@ -1419,6 +1425,14 @@ aside { height: 100vh; }
   .medical-case-table.is-records td:nth-child(2) { grid-column: 1; grid-row: 2; font-size: 14px; }
   .medical-case-table.is-records td:nth-child(5) { grid-column: 2; grid-row: 2; align-self: end; }
   .medical-case-table.is-records td:nth-child(4) { display: none; }
+  /* Experts and IPs: name + status, phone (and email) + buttons. */
+  .medical-case-table:is(.is-ips, .is-experts) td:nth-child(1) { grid-column: 1; grid-row: 1; }
+  .medical-case-table.is-ips td:nth-child(6), .medical-case-table.is-experts td:nth-child(4) { grid-column: 2; grid-row: 1; justify-self: end; }
+  .medical-case-table.is-ips td:nth-child(3) { grid-column: 1; grid-row: 2; }
+  .medical-case-table.is-ips td:nth-child(4), .medical-case-table.is-experts td:nth-child(3) { grid-column: 1; grid-row: 3; }
+  .medical-case-table.is-ips td:nth-child(9), .medical-case-table.is-experts td:nth-child(6) { grid-column: 2; grid-row: 2 / span 2; align-self: end; }
+  .medical-case-table.is-ips td:is(:nth-child(2), :nth-child(5), :nth-child(7), :nth-child(8)),
+  .medical-case-table.is-experts td:is(:nth-child(2), :nth-child(5)):not([colspan]) { display: none; }
 
   /* Case tabs wrap onto extra rows so every tab stays visible. */
   .tabs { flex-wrap: wrap; overflow: visible; gap: 6px; padding: 8px; }
@@ -1777,7 +1791,12 @@ input[list]::-webkit-calendar-picker-indicator { display: none !important; }
 .compliance-check { display: flex !important; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid #e1e7ee; border-radius: 9px; font-size: 13.5px; font-weight: 500; color: #253246; cursor: pointer; background: #fbfcfd; }
 .compliance-check:has(input:checked) { border-color: #CE524E; background: #fff6f5; }
 .compliance-check input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: #CE524E; flex: none; }
-.compliance-uploads { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.compliance-uploads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--form-gap-y) var(--form-gap-x); align-items: start; }
+.compliance-uploads-hint { grid-column: 1 / -1; margin: 0; font-size: 12px; color: #6a7a8b; }
+.compliance-uploads .file-list:empty { display: none; }
+.compliance-current { overflow-wrap: anywhere; }
+@media (max-width: 1100px) { .compliance-uploads { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .compliance-uploads { grid-template-columns: minmax(0, 1fr); } }
 .compliance-uploads:not(:has(.compliance-upload:not([hidden]))) { display: none; }
 .compliance-upload[hidden] { display: none; }
 .compliance-current { display: inline-block; margin-top: 6px; font-size: 12.5px; color: #456b97; }
@@ -2339,3 +2358,39 @@ dialog.doc-viewer[open] { display: flex; flex-direction: column; }
 .derived-use { border: 1px solid #c9d3de; background: #fff; color: #05014a; border-radius: 6px; padding: 1px 8px; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
 .derived-use:hover { background: #eef2f7; }
 .derived-use:focus-visible { outline: 2px solid #05014a; outline-offset: 1px; }
+
+/* Case overview: IP reference, client, expert… boxes */
+.case-detail-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.case-detail-grid > div { padding: 13px; border: 1px solid #d6e0e9; border-radius: 11px; background: #f7f9fb; overflow-wrap: anywhere; }
+.case-detail-grid small { display: block; color: #718093; font-size: 11px; }
+.case-detail-grid strong { display: block; margin-top: 5px; color: #05014a; font-size: 13.5px; }
+@media (max-width: 1000px) { .case-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .case-detail-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Record details: long text spans the row, keeps its line breaks and scrolls when very long. */
+.field.is-long { grid-column: 1 / -1; }
+.field.is-long .value { white-space: pre-line; line-height: 1.55; max-height: 280px; overflow-y: auto; }
+
+/* Case Documents tab: both cards stay the same height and the uploaded files scroll inside theirs. */
+.case-documents { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.case-documents > .card { margin: 0; }
+.case-documents-uploaded { display: flex; flex-direction: column; }
+.case-documents-list { flex: 1 1 0; min-height: 400px; overflow-y: auto; display: grid; gap: 8px; align-content: start; padding-right: 4px; }
+@media (max-width: 1000px) {
+  .case-documents { grid-template-columns: minmax(0, 1fr); }
+  .case-documents-list { flex: none; min-height: 0; max-height: 440px; }
+}
+
+/* Access & Users: Edit user */
+.edit-user-dialog form { margin: 0; }
+.edit-user-dialog h2 { margin: 0; color: #05014a; font-size: 18px; }
+.edit-user-dialog p { margin: 6px 0 0; font-size: 13px; color: #455565; }
+.edit-user-dialog .directory-form-error { margin: 12px 0 0; }
+.edit-user-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; margin-top: 16px; }
+.edit-user-grid .is-wide { grid-column: 1 / -1; }
+.edit-user-grid > [hidden] { display: none; }
+.edit-user-grid :is(input, select) { width: 100%; }
+.edit-user-grid small { display: block; margin-top: 4px; font-size: 11.5px; color: #6a7a8b; }
+.edit-user-grid small[hidden] { display: none; }
+.edit-user-own { padding-top: 14px; border-top: 1px solid #e3e8ee; }
+@media (max-width: 560px) { .edit-user-grid { grid-template-columns: minmax(0, 1fr); } }
