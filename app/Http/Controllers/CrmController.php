@@ -325,7 +325,7 @@ class CrmController extends Controller
 
         $kindList = $kindPrefix && $module !== 'cases';
         // RX/DX lists: newest first, like the old CRM. Other lists: most recently updated first.
-        $records = ($kindList ? $q->latest('created_at')->latest('id') : $q->latest('updated_at'))->paginate(20)->withQueryString();
+        $records = ($kindList ? $q->latest('created_at')->latest('id') : $q->latest('updated_at')->latest('id'))->paginate(20)->withQueryString();
 
         $archivedCount = in_array($module, CrmRecord::ARCHIVABLE, true)
             ? ($kindPrefix

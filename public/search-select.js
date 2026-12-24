@@ -48,7 +48,7 @@
         panel.innerHTML = `
             <div class="search-select-search">
                 <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m13 13 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-                <input type="search" autocomplete="off" spellcheck="false" placeholder="Start typing to search…"
+                <input type="search" autocomplete="off" spellcheck="false" placeholder="${esc(select.dataset.searchHint || 'Start typing to search…')}"
                     role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="${id}-list" aria-label="Search options">
             </div>
             <ul class="search-select-list" id="${id}-list" role="listbox"></ul>
@@ -133,6 +133,7 @@
             panel.hidden = false;
             wrap.classList.add('is-open');
             trigger.setAttribute('aria-expanded', 'true');
+            setActive(active); // scroll to the chosen option, only possible once the panel is visible
             search.focus();
             if (scroller) panel.scrollIntoView({ block: 'nearest' });
         };

@@ -320,16 +320,8 @@
         </div>
 
         <div class="medical-list-foot">
-            <span>Showing {{ $records->count() }} of {{ $records->total() }} records · Page {{ $records->currentPage() }}</span>
-            <div style="display:flex; gap:8px; align-items:center;">
-                <span>Sort order: {{ ($kindList ?? false) ? 'newest first' : 'most recently updated' }}</span>
-                @if($records->previousPageUrl())
-                    <a class="btn" href="{{ $records->previousPageUrl() }}">Previous</a>
-                @endif
-                @if($records->nextPageUrl())
-                    <a class="btn" href="{{ $records->nextPageUrl() }}">Next</a>
-                @endif
-            </div>
+            <span>Showing {{ $records->firstItem() ?? 0 }}–{{ $records->lastItem() ?? 0 }} of {{ $records->total() }} records · {{ ($kindList ?? false) ? 'newest first' : 'most recently updated first' }}</span>
+            {{ $records->links('partials.pagination') }}
         </div>
     </section>
 </div>

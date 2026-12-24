@@ -360,6 +360,13 @@
                 sessionToggle.setAttribute('aria-expanded', 'false');
             }
         });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !sessionMenu.hidden) {
+                sessionMenu.hidden = true;
+                sessionToggle.setAttribute('aria-expanded', 'false');
+                sessionToggle.focus();
+            }
+        });
     }
 
     const notifTrigger = document.getElementById('notifTrigger');

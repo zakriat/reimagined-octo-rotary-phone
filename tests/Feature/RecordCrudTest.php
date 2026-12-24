@@ -55,6 +55,26 @@ class RecordCrudTest extends TestCase
         $this->assertDatabaseHas('audit_events', ['record_id' => $record->id]);
     }
 
+    public function test_lists_have_page_numbers_and_a_picker_that_keep_the_search(): void
+    {
+        foreach (range(1, 85) as $n) {
+            CrmRecord::create(['module' => 'cases', 'reference' => 'MLD27'.str_pad((string) $n, 4, '0', STR_PAD_LEFT), 'title' => 'Paged Person', 'status' => 'New',
+                'created_by' => auth()->id(), 'data' => ['client_name' => 'Paged Person']]);
+        }
+
+        $html = $this->get('/records/cases?q=Paged&page=2')->assertOk()->assertSee('Showing 21–40 of 85 records')->getContent();
+        $this->assertMatchesRegularExpression('#<option value="[^"]*page=2" selected>2</option>#', $html);
+        $this->assertMatchesRegularExpression('#<option value="[^"]*q=Paged&amp;page=3" *>3</option>#', $html);
+        $this->assertStringContainsString('of 5</span>', $html);
+        $numbers = function (int $page) {
+            preg_match_all('#pager-page[^>]*>(\d+)<#', $this->get('/records/cases?q=Paged&page='.$page)->getContent(), $m);
+
+            return implode(' ', $m[1]);
+        };
+        $this->assertSame(['1 2 3', '2 3 4', '3 4 5'], [$numbers(1), $numbers(3), $numbers(5)]);
+        $this->get('/records/tasks')->assertOk()->assertDontSee('class="pager"', false);
+    }
+
     public function test_medical_case_crud(): void
     {
         $case = $this->caseRecord();
