@@ -56,6 +56,11 @@
         wrap.appendChild(panel);
 
         const search = panel.querySelector('input');
+        // The page picker on a short list: same look, no search box. The box stays focusable so the keyboard still works.
+        if (select.closest('.pager') && select.options.length <= MIN_OPTIONS) {
+            search.parentElement.classList.add('visually-hidden');
+            search.inputMode = 'none'; // no on-screen keyboard on phones
+        }
         const list = panel.querySelector('ul');
         const empty = panel.querySelector('.search-select-empty');
         let items = [];

@@ -24,7 +24,7 @@
         <label class="pager-pick">
             <span>Page</span>
             {{-- The picker goes back to the current page first, so the browser's Back button never shows the wrong number. --}}
-            <select data-search-hint="Page number" autocomplete="off" aria-label="Go to page" onchange="const url = this.value; this.selectedIndex = {{ $paginator->currentPage() - 1 }}; location.href = url;">
+            <select data-searchable data-search-hint="Page number" autocomplete="off" aria-label="Go to page" onchange="const url = this.value; this.selectedIndex = {{ $paginator->currentPage() - 1 }}; location.href = url;">
                 @foreach($paginator->getUrlRange(1, $paginator->lastPage()) as $page => $url)
                     <option value="{{ $url }}" @selected($page === $paginator->currentPage())>{{ $page }}</option>
                 @endforeach
