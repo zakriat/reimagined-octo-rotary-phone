@@ -30,6 +30,7 @@ return [
             'previous_reference' => 'text',
             'file_handler' => 'text',
             'file_handler_email' => 'email',
+            'file_handler_phone' => 'text',
             'instructions_received' => 'date',
             'status' => 'select:New,Active,Awaiting report,Completed,Archived',
             'stage' => 'select:New,Instructions,Appointment scheduled,Appointment completed,Report received,Report sent,Completed,Cancelled',

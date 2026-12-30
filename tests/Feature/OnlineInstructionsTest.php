@@ -66,21 +66,82 @@ class OnlineInstructionsTest extends TestCase
         $this->assertSame('New', $case->status);
         $this->assertSame('Example Solicitors', $case->data['instructing_party']);
         $this->assertSame($handler->id, $case->created_by);
+        $this->assertMatchesRegularExpression('/^MLD\d+$/', $reference);
+    }
+
+    public function test_details_reach_the_case_and_staff_see_an_alert_until_it_is_reviewed(): void
+    {
+        config(['online_intake.enabled' => true, 'online_intake.sample_only' => false]);
+        $handler = $this->handler();
+        foreach (['MLD250278', 'MLD250279'] as $reference) {
+            CrmRecord::create(['module' => 'cases', 'reference' => $reference, 'title' => 'Staff Case', 'status' => 'New', 'created_by' => $handler->id, 'data' => []]);
+        }
+        $this->actingAs($handler)->postJson('/online-instructions', ['solicitor_phone' => '0161 888 9999'] + $this->details())
+            ->assertCreated()->assertJson(['reference' => 'MLD250280']);
+        $case = CrmRecord::where('reference', 'MLD250280')->sole();
+        $this->assertSame('0161 888 9999', $case->data['file_handler_phone']);
+        $this->assertSame('RTA (Road Traffic Accident)', $case->data['accident_type']);
+        $this->assertNull($case->data['accident_type_other']);
+        // Not in the CRM list: kept as "Other" with the firm's own words.
+        $this->assertSame(['Other', 'Orthopaedic report'], [$case->data['report_type'], $case->data['report_type_other']]);
+
+        $this->actingAs(User::factory()->create(['role' => 'admin', 'active' => true]));
+        $this->get('/records/cases/'.$case->id.'/edit')->assertOk()->assertSee('0161 888 9999')->assertSee('1 case sent through the online form');
+        $this->get('/records/cases?status=New&online=1')->assertOk()->assertSee('MLD250280')->assertDontSee('MLD250279');
+        $case->update(['status' => 'Active']);
+        $this->get('/')->assertOk()->assertDontSee('sent through the online form');
+    }
+
+    public function test_every_mapped_choice_exists_on_the_form_and_in_the_crm_list(): void
+    {
+        $controller = new \ReflectionClass(\App\Http\Controllers\OnlineInstructionsController::class);
+        $form = file_get_contents(resource_path('views/online-instructions.php'));
+        foreach (['ACCIDENT_TYPES' => 'accident_types', 'EXPERT_TYPES' => 'report_types'] as $map => $list) {
+            foreach ($controller->getConstant($map) as $choice => $crmType) {
+                $this->assertStringContainsString('<option value="'.e($choice).'">', $form);
+                $this->assertContains($crmType, config('crm_lists.'.$list));
+            }
+        }
+    }
+
+    public function test_a_document_the_scanner_cannot_open_is_refused(): void
+    {
+        Storage::fake('local');
+        $folder = sys_get_temp_dir().'/'.Str::uuid();
+        mkdir($folder);
+        touch($folder.'/daily.cvd');
+        // Like clamscan: an encrypted PDF is only reported when --alert-encrypted is on.
+        file_put_contents($folder.'/clamscan', "#!/bin/sh\ncase \"\$*\" in *--alert-encrypted=yes*--alert-exceeds-max=yes*) echo 'x.pdf: Heuristics.Encrypted.PDF FOUND'; exit 1;; esac\nexit 0\n");
+        chmod($folder.'/clamscan', 0700);
+        config(['online_intake.enabled' => true, 'online_intake.sample_only' => false,
+            'online_intake.scanner' => $folder.'/clamscan', 'online_intake.signatures' => $folder]);
+
+        $this->actingAs($this->handler())->post('/online-instructions', $this->details() + $this->attachment(), ['Accept' => 'application/json'])
+            ->assertUnprocessable()->assertJsonPath('errors.instruction_file.0', 'A document is password-protected, so it could not be checked. Remove the password and upload it again.');
+        $this->assertDatabaseMissing('crm_records', ['module' => 'cases']);
+        \Illuminate\Support\Facades\File::deleteDirectory($folder);
     }
 
     public function test_unavailable_scanner_stops_document_submission_before_saving_a_case(): void
     {
         Storage::fake('local');
         config(['online_intake.enabled' => true, 'online_intake.sample_only' => false, 'online_intake.scanner' => '/missing-clamscan']);
-        $file = UploadedFile::fake()->createWithContent('sample.pdf', "%PDF-1.4\n% Fictional sample\n%%EOF\n");
-        $this->actingAs($this->handler())->post('/online-instructions', $this->details() + [
-            'instruction_file' => [$file],
-            'document_category' => ['Letter of Instruction'],
-        ], ['Accept' => 'application/json'])->assertServiceUnavailable();
+        $this->actingAs($this->handler())->post('/online-instructions', $this->details() + $this->attachment(), ['Accept' => 'application/json'])->assertServiceUnavailable();
 
         $this->assertDatabaseMissing('crm_records', ['module' => 'cases']);
         $this->assertDatabaseCount('documents', 0);
         $this->assertSame([], Storage::disk('local')->allFiles('case-documents'));
+    }
+
+    private function attachment(): array
+    {
+        // Over 1 KB, the form's smallest accepted file.
+        $pdf = "%PDF-1.4\n%".str_repeat('X', 1200)."\n%%EOF\n";
+
+        return [
+            'instruction_file' => [UploadedFile::fake()->createWithContent('sample.pdf', $pdf)],
+            'document_category' => ['Letter of Instruction'],
+        ];
     }
 
     private function handler(): User

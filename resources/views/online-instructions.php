@@ -118,7 +118,7 @@
 <link rel="stylesheet" href="assets/css/utility-tooltips.css?v=press-and-hold">
 <link rel="stylesheet" href="assets/css/instruction-submit.css">
 <link rel="stylesheet" href="assets/css/instruction-steps.css?v=production-intake">
-<script defer src="assets/js/instruction-steps.js?v=production-intake"></script>
+<script defer src="assets/js/instruction-steps.js?v=mld-reference"></script>
 </head>
 <body data-mld-page="instruct-online" class="bg-brand-pearl text-slate-900 antialiased selection:bg-brand-emerald selection:text-white">
 <!-- Top Utility Bar -->

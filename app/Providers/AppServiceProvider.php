@@ -34,6 +34,16 @@ class AppServiceProvider extends ServiceProvider
                         $latestCaseId = CrmRecord::where('module', 'cases')
                             ->latest('updated_at')
                             ->value('id');
+                        $newOnline = CrmRecord::where('module', 'cases')->where('status', 'New')
+                            ->whereNotNull('data->online_instruction')->count();
+                        if ($newOnline > 0) {
+                            $headerTasks[] = [
+                                'kind' => 'report',
+                                'title' => 'New online instructions',
+                                'detail' => $newOnline.' case'.($newOnline === 1 ? '' : 's').' sent through the online form',
+                                'url' => '/records/cases?status=New&online=1',
+                            ];
+                        }
                         $awaitingAppt = CrmRecord::where('module', 'cases')
                             ->whereIn('status', ['New', 'Active'])
                             ->tap(\App\Support\CaseStage::withoutAppointment(...))

@@ -113,6 +113,9 @@
                     <label>File Handler Email<input name="file_handler_email" type="email"
                             value="{{ old('file_handler_email', $record->data['file_handler_email'] ?? '') }}"
                             placeholder="Enter file handler email"></label>
+                    <label>File Handler Phone<input name="file_handler_phone" type="tel"
+                            value="{{ old('file_handler_phone', $record->data['file_handler_phone'] ?? '') }}"
+                            placeholder="Enter file handler phone"></label>
                 </div>
 
                 {{-- Address Line 1 keeps the "address" key, so imported full addresses and letters still use it. --}}

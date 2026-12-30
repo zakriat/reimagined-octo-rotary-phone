@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CrmRecord;
+use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,30 @@ class OnlineInstructionsController extends Controller
         'causation-and-apportionment' => 'Causation & Apportionment Report',
         'breach-of-duty-and-causation' => 'Breach of Duty & Causation Report',
         'records-only-desktop' => 'Records-Only Desktop Report',
+    ];
+
+    /** The form's choices that have an equivalent in the CRM lists; anything else is saved as "Other" with its text. */
+    private const ACCIDENT_TYPES = [
+        'Road Traffic Accident (RTA)' => 'RTA (Road Traffic Accident)',
+        'Cycling or E-Bike Accident' => 'Bicycle Injury',
+        'Workplace Accident (Employer/Public Liability)' => 'Injury at Work',
+        'Clinical Negligence' => 'Clinical Negligence',
+        'Public Liability Claim' => 'Public Liability',
+    ];
+
+    private const EXPERT_TYPES = [
+        'Orthopaedic Consultant (Spinal / Limbs)' => 'Orthopaedic Surgeon',
+        'Consultant Psychiatrist' => 'Psychiatrist',
+        'Clinical Psychologist' => 'Psychologist',
+        'Consultant Neurologist' => 'Neurologist',
+        'ENT & Audiology Specialist' => 'ENT',
+        'Dental & Maxillofacial Surgeon' => 'Oral And Maxillofacial Surgeon',
+        'Plastic & Reconstructive Surgeon' => 'Plastic Surgeon',
+        'General Practitioner (GP)' => 'General Practitioners (GPs)',
+        'Rheumatology Consultant' => 'Rheumatologist',
+        'Vascular Surgery Specialist' => 'Vascular Surgeon',
+        'Accident & Emergency (A&E) Consultant' => 'Emergency Medicine',
+        'Life Expectancy & Actuarial Expert' => 'Life Expectancy Report',
     ];
 
     public function show(Request $request)
@@ -43,6 +68,7 @@ class OnlineInstructionsController extends Controller
         $firm = $this->instructingParty($request);
         $data = $request->validate([
             'submission_id' => ['required', 'uuid'],
+            'solicitor_phone' => ['nullable', 'string', 'max:40'],
             'ip_reference_number' => ['required', 'string', 'max:255'],
             'client_name' => ['required', 'string', 'max:255'],
             'client_dob' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
@@ -72,9 +98,9 @@ class OnlineInstructionsController extends Controller
                 $data['ip_reference_number'] === 'MLD-SAMPLE-ONLINE-INTAKE', 403);
         }
 
-        $reference = 'MLD-WEB-'.strtoupper($data['submission_id']);
+        $submissionId = strtolower($data['submission_id']);
         $owner = $request->user();
-        $existing = $this->existingReceipt($reference, $owner->id);
+        $existing = $this->existingReceipt($submissionId, $owner->id);
         if ($existing) {
             return $this->receipt($existing, 200);
         }
@@ -83,71 +109,89 @@ class OnlineInstructionsController extends Controller
             $this->scan(array_map(fn ($file) => $file->getPathname(), $files));
         }
 
-        $written = [];
         $disk = Storage::disk('local');
-        try {
-            $case = DB::transaction(function () use ($firm, $data, $owner, $reference, $files, $categories, $disk, &$written) {
-                $case = CrmRecord::create([
-                    'module' => 'cases', 'reference' => $reference, 'title' => $data['client_name'],
-                    'status' => 'New', 'created_by' => $owner->id,
-                    'data' => [
-                        'reference' => $reference, 'status' => 'New', 'stage' => 'New',
-                        'instructing_party' => $firm->data['name'] ?? $firm->title,
-                        'ip_reference' => $data['ip_reference_number'],
-                        'file_handler' => $owner->name, 'file_handler_email' => $owner->email,
-                        'client_name' => $data['client_name'], 'date_of_birth' => $data['client_dob'],
-                        'postcode' => $data['client_postcode'], 'phone' => $data['client_phone'] ?? null,
-                        'accident_type_other' => $data['claim_type'], 'accident_type' => 'Other',
-                        'report_type_other' => $data['report_type'], 'report_type' => 'Other',
-                        'expertise_required' => $data['report_type'],
-                        'notes' => $data['further_information'] ?? null,
-                        'instructions_received' => now()->toDateString(),
-                        'online_instruction' => [
-                            'firm_id' => $firm->id,
-                            'interpreter_required' => $data['interpreter_required'] ?? null,
-                            'access_needs' => $data['access_needs'] ?? null,
-                            'electronic_signature' => $data['electronic_signature'],
-                            'declarations_accepted_at' => now()->toIso8601String(),
-                        ],
-                    ],
-                ]);
-                foreach ($files as $index => $file) {
-                    $path = 'case-documents/'.Str::uuid().'.pdf';
-                    $written[] = $path;
-                    if (! $disk->putFileAs('case-documents', $file, basename($path))) {
-                        throw new \RuntimeException('Private document storage failed.');
+        for ($attempt = 1; ; $attempt++) {
+            $written = [];
+            try {
+                $case = DB::transaction(function () use ($firm, $data, $owner, $submissionId, $files, $categories, $disk, &$written) {
+                    // One submission at a time per login, so sending the form twice can't make two cases.
+                    User::whereKey($owner->id)->lockForUpdate()->first();
+                    if ($existing = $this->existingReceipt($submissionId, $owner->id)) {
+                        return $existing;
                     }
-                    $category = match ($categories[$index]) {
-                        'Letter of Instruction' => 'Instruction Letter from IP',
-                        'Medical Records' => 'Medical Records',
-                        default => 'Other',
-                    };
-                    DB::table('documents')->insert([
-                        'case_id' => $case->id, 'user_id' => $owner->id, 'path' => $path,
-                        'name' => Str::limit(preg_replace('/[^A-Za-z0-9._ -]/', '_', $file->getClientOriginalName()), 150, ''),
-                        'category' => $category, 'category_other' => $category === 'Other' ? $categories[$index] : null,
-                        'created_at' => now(), 'updated_at' => now(),
+                    // The deployment check's sample case must not use up a real case number.
+                    $reference = $owner->email === self::SAMPLE_EMAIL
+                        ? 'MLD-WEB-'.strtoupper($submissionId)
+                        : CrmRecord::nextCaseReference('MLD');
+                    $accidentType = self::ACCIDENT_TYPES[$data['claim_type']] ?? 'Other';
+                    $reportType = self::EXPERT_TYPES[$data['report_type']] ?? 'Other';
+                    $case = CrmRecord::create([
+                        'module' => 'cases', 'reference' => $reference, 'title' => $data['client_name'],
+                        'status' => 'New', 'created_by' => $owner->id,
+                        'data' => [
+                            'reference' => $reference, 'status' => 'New', 'stage' => 'New',
+                            'instructing_party' => $firm->data['name'] ?? $firm->title,
+                            'ip_reference' => $data['ip_reference_number'],
+                            'file_handler' => $owner->name, 'file_handler_email' => $owner->email,
+                            'file_handler_phone' => $data['solicitor_phone'] ?? null,
+                            'client_name' => $data['client_name'], 'date_of_birth' => $data['client_dob'],
+                            'postcode' => $data['client_postcode'], 'phone' => $data['client_phone'] ?? null,
+                            'accident_type' => $accidentType,
+                            'accident_type_other' => $accidentType === 'Other' ? $data['claim_type'] : null,
+                            'report_type' => $reportType,
+                            'report_type_other' => $reportType === 'Other' ? $data['report_type'] : null,
+                            'expertise_required' => $data['report_type'],
+                            'notes' => $data['further_information'] ?? null,
+                            'instructions_received' => now()->toDateString(),
+                            'online_instruction' => [
+                                'submission_id' => $submissionId,
+                                'firm_id' => $firm->id,
+                                'claim_type' => $data['claim_type'],
+                                'interpreter_required' => $data['interpreter_required'] ?? null,
+                                'access_needs' => $data['access_needs'] ?? null,
+                                'electronic_signature' => $data['electronic_signature'],
+                                'declarations_accepted_at' => now()->toIso8601String(),
+                            ],
+                        ],
                     ]);
+                    foreach ($files as $index => $file) {
+                        $path = 'case-documents/'.Str::uuid().'.pdf';
+                        $written[] = $path;
+                        if (! $disk->putFileAs('case-documents', $file, basename($path))) {
+                            throw new \RuntimeException('Private document storage failed.');
+                        }
+                        $category = match ($categories[$index]) {
+                            'Letter of Instruction' => 'Instruction Letter from IP',
+                            'Medical Records' => 'Medical Records',
+                            default => 'Other',
+                        };
+                        DB::table('documents')->insert([
+                            'case_id' => $case->id, 'user_id' => $owner->id, 'path' => $path,
+                            'name' => Str::limit(preg_replace('/[^A-Za-z0-9._ -]/', '_', $file->getClientOriginalName()), 150, ''),
+                            'category' => $category, 'category_other' => $category === 'Other' ? $categories[$index] : null,
+                            'created_at' => now(), 'updated_at' => now(),
+                        ]);
+                    }
+                    DB::table('audit_events')->insert([
+                        'user_id' => $owner->id, 'record_id' => $case->id,
+                        'action' => 'Submitted online instruction', 'created_at' => now(),
+                    ]);
+                    return $case;
+                });
+                break;
+            } catch (UniqueConstraintViolationException $exception) {
+                // Someone else took the same case number a moment earlier: try again with the next one.
+                $disk->delete($written);
+                if ($attempt === 3) {
+                    throw $exception;
                 }
-                DB::table('audit_events')->insert([
-                    'user_id' => $owner->id, 'record_id' => $case->id,
-                    'action' => 'Submitted online instruction', 'created_at' => now(),
-                ]);
-                return $case;
-            });
-        } catch (UniqueConstraintViolationException $exception) {
-            $disk->delete($written);
-            $existing = $this->existingReceipt($reference, $owner->id);
-            if ($existing) {
-                return $this->receipt($existing, 200);
+            } catch (\Throwable $exception) {
+                $disk->delete($written);
+                throw $exception;
             }
-            throw $exception;
-        } catch (\Throwable $exception) {
-            $disk->delete($written);
-            throw $exception;
         }
 
-        return $this->receipt($case, 201);
+        return $this->receipt($case, $case->wasRecentlyCreated ? 201 : 200);
     }
 
     private function instructingParty(Request $request): CrmRecord
@@ -162,10 +206,10 @@ class OnlineInstructionsController extends Controller
         return $firm;
     }
 
-    private function existingReceipt(string $reference, int $userId): ?CrmRecord
+    private function existingReceipt(string $submissionId, int $userId): ?CrmRecord
     {
-        return CrmRecord::withArchived()->where('module', 'cases')->where('reference', $reference)
-            ->where('created_by', $userId)->first();
+        return CrmRecord::withArchived()->where('module', 'cases')
+            ->where('created_by', $userId)->where('data->online_instruction->submission_id', $submissionId)->first();
     }
 
     private function receipt(CrmRecord $case, int $status)
@@ -184,7 +228,9 @@ class OnlineInstructionsController extends Controller
             is_file($database.'/daily.cld') ? filemtime($database.'/daily.cld') : false,
         ]);
         abort_unless($daily && max($daily) > now()->subDays(7)->timestamp, 503, 'Document scanning is temporarily unavailable.');
-        $process = new Process([$scanner, '--database='.$database, '--no-summary', '--', ...$paths], timeout: 60);
+        // Files the scanner can't look inside (password-protected, or over its limits) are refused, not passed as clean.
+        $process = new Process([$scanner, '--database='.$database, '--no-summary', '--alert-encrypted=yes',
+            '--alert-exceeds-max=yes', '--', ...$paths], timeout: 60);
         try {
             $process->run();
         } catch (ProcessException) {
@@ -192,7 +238,9 @@ class OnlineInstructionsController extends Controller
         }
 
         if ($process->getExitCode() === 1) {
-            throw ValidationException::withMessages(['instruction_file' => 'A document did not pass the safety check.']);
+            throw ValidationException::withMessages(['instruction_file' => str_contains($process->getOutput(), 'Heuristics.Encrypted')
+                ? 'A document is password-protected, so it could not be checked. Remove the password and upload it again.'
+                : 'A document did not pass the safety check.']);
         }
         abort_unless($process->isSuccessful(), 503, 'Document scanning is temporarily unavailable.');
     }

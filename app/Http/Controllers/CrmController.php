@@ -277,6 +277,9 @@ class CrmController extends Controller
         if ($module === 'cases' && $r->filled('stage')) {
             \App\Support\CaseStage::filter($q, (string) $r->string('stage'));
         }
+        if ($module === 'cases' && $r->boolean('online')) {
+            $q->whereNotNull('data->online_instruction'); // sent through the online form
+        }
 
         if ($module === 'contacts') {
             if ($r->filled('type')) {

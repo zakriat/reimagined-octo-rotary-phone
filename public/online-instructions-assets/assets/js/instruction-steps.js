@@ -150,13 +150,13 @@
         headers: { Accept: 'application/json' }
       });
       const receipt = await response.json();
-      if (response.ok && /^MLD-WEB-[A-F0-9-]{36}$/.test(receipt.reference)) {
+      if (response.ok && /^MLD[A-Z0-9-]+$/.test(receipt.reference)) {
         receiptShown = true;
         form.reset();
         form.hidden = true;
         showStatus(`Instruction received. Your reference is ${receipt.reference}.`, 'success');
       } else {
-        showStatus(response.status === 422 ? 'Check the form details and PDF attachments, then try again.'
+        showStatus(response.status === 422 ? receipt.errors?.instruction_file?.[0] ?? 'Check the form details and PDF attachments, then try again.'
           : 'The portal could not confirm receipt. Your details are still in the form. Please try again.', 'error');
       }
     } catch {
