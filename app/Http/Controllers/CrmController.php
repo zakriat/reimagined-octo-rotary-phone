@@ -100,7 +100,7 @@ class CrmController extends Controller
             ? CrmRecord::where('module', 'cases')->where('status', 'New')->count()
             : 0;
         $awaitingAppointment = $r->user()->canAccess('cases')
-            ? CrmRecord::where('module', 'cases')->where('status', 'Active')->tap(\App\Support\CaseStage::withoutAppointment(...))->count()
+            ? CrmRecord::where('module', 'cases')->tap(\App\Support\CaseStage::awaitingAppointment(...))->count()
             : 0;
         $appointmentsThisWeek = $r->user()->canAccess('appointments')
             ? CrmRecord::where('module', 'appointments')->whereIn('status', ['Scheduled', 'Confirmed'])
@@ -159,6 +159,10 @@ class CrmController extends Controller
         $latestActivity = DB::table('audit_events')
             ->leftJoin('users', 'users.id', '=', 'audit_events.user_id')
             ->leftJoin('crm_records', 'crm_records.id', '=', 'audit_events.record_id')
+            // Entries name clients, so staff only get those of records they may open. Without a record (e.g. a deleted case): admins only.
+            ->when($r->user()->role !== 'admin', fn ($q) => $q->where(fn ($q) => $q
+                ->whereIn('crm_records.module', array_diff(array_keys($counts), ['contacts']))
+                ->orWhere(fn ($q) => $q->where('crm_records.module', 'contacts')->whereIn('crm_records.data->type', $r->user()->contactTypes()))))
             ->select('audit_events.*', 'users.name as user_name', 'crm_records.reference as record_ref', 'crm_records.module as record_module', 'crm_records.title as record_title')
             ->latest('audit_events.created_at')
             ->limit(6)
@@ -580,7 +584,7 @@ class CrmController extends Controller
             throw ValidationException::withMessages(['name' => 'Another instructing party is already called “'.trim($data['name']).'”. Use a different name.']);
         }
         $renamedCases = 0;
-        $replacedFiles = [];
+        $replacedFiles = $storedFiles = [];
         if ($module === 'contacts' && $r->hasFile('compliance_files')) {
             $docs = $record->data['compliance_documents'] ?? [];
             foreach ($r->file('compliance_files') as $check => $file) {
@@ -593,7 +597,7 @@ class CrmController extends Controller
                         unset($docs[$i]);
                     }
                 }
-                $docs[] = ['name' => $file->getClientOriginalName(), 'path' => $file->store('contact-documents', 'local'), 'check' => $check];
+                $docs[] = ['name' => $file->getClientOriginalName(), 'path' => $storedFiles[] = $file->store('contact-documents', 'local'), 'check' => $check];
             }
             $data['compliance_documents'] = array_values($docs);
         }
@@ -611,7 +615,7 @@ class CrmController extends Controller
         if ($module === 'appointments' && $dueDate && ! empty($data['starts_at'])) {
             $dueDate = \Carbon\Carbon::parse($data['starts_at'])->toDateString();
         }
-        DB::transaction(function () use ($r, $module, $record, $data, $def, $wasNew, $before, $status, $dueDate, $renamed, $oldFirm, &$renamedCases) {
+        $write = function () use ($r, $module, $record, $data, $def, $wasNew, $before, $status, $dueDate, $renamed, $oldFirm, &$renamedCases, &$storedFiles) {
             $record->fill([
                 'module' => $module,
                 'case_id' => $data['case_id'] ?? null,
@@ -628,7 +632,7 @@ class CrmController extends Controller
             $record->save();
             if ($r->hasFile('document') && in_array($module, ['cases', 'diagnostics', 'rehab'], true)) {
                 $file = $r->file('document');
-                $path = $file->store('case-documents', 'local');
+                $path = $storedFiles[] = $file->store('case-documents', 'local');
                 // Kept on the record itself: Rehab/RX and Diagnostic records have their own Documents section.
                 DB::table('documents')->insert([
                     'case_id' => $record->id,
@@ -643,7 +647,7 @@ class CrmController extends Controller
                 foreach (['diag_ip_report_file' => 'diagnostics_ip', 'rehab_ip_report_file' => 'rehab_ip', 'expert_document_file' => 'expert'] as $fileKey => $source) {
                     if ($r->hasFile($fileKey)) {
                         $file = $r->file($fileKey);
-                        $path = $file->store('case-documents', 'local');
+                        $path = $storedFiles[] = $file->store('case-documents', 'local');
                         DB::table('documents')->insert([
                             'case_id' => $record->id,
                             'user_id' => $r->user()->id,
@@ -673,7 +677,13 @@ class CrmController extends Controller
             foreach ($uploaded as $name) {
                 $this->audit($r, 'Uploaded document “'.$name.'”', $record->id);
             }
-        });
+        };
+        try {
+            DB::transaction($write);
+        } catch (\Throwable $e) {
+            Storage::disk('local')->delete(array_filter($storedFiles)); // nothing was saved, so nothing points to these files
+            throw $e;
+        }
         if ($module === 'cases' && $r->filled('intake_token') && $record->wasRecentlyCreated) {
             // Attachments from the email dropped on New Instructions join the new case.
             $added = app(\App\Services\Intake\IntakeService::class)->attachToCase((string) $r->input('intake_token'), $r->user()->id, $record->id);

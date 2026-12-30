@@ -145,7 +145,7 @@ class WorkflowController extends Controller
         } elseif ($r->user()->canAccess('cases')) {
             $q = CrmRecord::where('module', 'cases');
             if ($tab === 'appointment') {
-                $q->where('status', 'Active')->tap(\App\Support\CaseStage::withoutAppointment(...)); // same as the dashboard count
+                $q->tap(\App\Support\CaseStage::awaitingAppointment(...));
             } elseif ($tab === 'report') {
                 $q->where('status', 'Awaiting report');
             } elseif ($tab === 'date') {
@@ -176,6 +176,30 @@ class WorkflowController extends Controller
         ));
     }
 
+    /** What has been paid on an invoice, in pence: all of it once Paid, else the payments received so far. */
+    private static function receivedMinor(CrmRecord $invoice): int
+    {
+        return match ($invoice->status) {
+            'Paid' => (int) $invoice->amount_minor,
+            'Void' => 0,
+            default => (int) round((float) preg_replace('/[^0-9.]/', '', (string) ($invoice->data['payments_received'] ?? '')) * 100),
+        };
+    }
+
+    /** "Last payment" is free text such as "10 Dec 2026", "07/12/2026, BACS" or "2026-12-07 · Xero"; null when it holds no date. */
+    private static function lastPaymentDate(CrmRecord $invoice): ?Carbon
+    {
+        $text = trim(preg_split('/[·,]/u', (string) ($invoice->data['last_payment'] ?? ''), 2)[0]);
+        if (! preg_match('/\d{4}/', $text)) {
+            return null;
+        }
+        try {
+            return Carbon::parse(str_replace('/', '-', $text)); // with slashes it would be read as month first
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     public function financials(Request $r)
     {
         abort_unless($r->user()->active && ($r->user()->canAccess('invoices') || $r->user()->canAccess('company_financials')), 403);
@@ -185,18 +209,18 @@ class WorkflowController extends Controller
         $invoices = CrmRecord::where('module', 'invoices')->latest('updated_at')->get();
         $today = now();
         $todayStr = $today->toDateString();
-        $monthStart = $today->copy()->startOfMonth()->toDateString();
 
         $salesIssuedMinor = $invoices->where('status', '!=', 'Void')->sum('amount_minor');
         $overdueInvoices = $invoices->filter(fn ($i) => ! in_array($i->status, ['Paid', 'Void'], true) && $i->due_date && $i->due_date->toDateString() < $todayStr);
-        $overdueMinor = $overdueInvoices->sum('amount_minor');
+        $overdueMinor = $overdueInvoices->sum(fn ($i) => max(0, $i->amount_minor - self::receivedMinor($i)));
         $overdueCount = $overdueInvoices->count();
         $overdue1_30 = $overdueInvoices->filter(fn ($i) => $i->due_date->diffInDays($today) <= 30)->count();
         $overdue31_60 = $overdueInvoices->filter(fn ($i) => $i->due_date->diffInDays($today) > 30 && $i->due_date->diffInDays($today) <= 60)->count();
         $overdue60Plus = $overdueInvoices->filter(fn ($i) => $i->due_date->diffInDays($today) > 60)->count();
 
-        $paymentsReceivedMinor = $invoices->where('status', 'Paid')->sum('amount_minor');
-        $collectedThisMonthMinor = $invoices->filter(fn ($i) => $i->status === 'Paid' && $i->updated_at && $i->updated_at->toDateString() >= $monthStart)->sum('amount_minor');
+        $paymentsReceivedMinor = $invoices->sum(self::receivedMinor(...));
+        // shortcut: only the last payment's date is kept, so an invoice paid in parts counts whole in that month; store each payment to split it.
+        $collectedThisMonthMinor = $invoices->filter(fn ($i) => self::lastPaymentDate($i)?->isSameMonth($today))->sum(self::receivedMinor(...));
         $draftCount = $invoices->where('status', 'Draft')->count();
         $awaitingCount = $invoices->whereIn('status', ['Issued', 'Sent', 'Overdue'])->count();
         $creditNotesMinor = $invoices->where('status', 'Void')->sum('amount_minor');

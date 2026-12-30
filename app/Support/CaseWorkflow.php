@@ -151,7 +151,7 @@ class CaseWorkflow
             || $appointments->contains(fn (CrmRecord $a) => $a->status === 'Attended')) {
             return 60;
         }
-        if (trim((string) ($data['appointment_date'] ?? '')) !== '' || $appointments->isNotEmpty()) {
+        if (trim((string) ($data['appointment_date'] ?? '')) !== '' || $appointments->contains(fn (CrmRecord $a) => filled($a->data['starts_at'] ?? null))) {
             return 40;
         }
 

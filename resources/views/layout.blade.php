@@ -570,6 +570,26 @@ document.addEventListener('search', (e) => {
     viewer.addEventListener('close', () => { frame.src = 'about:blank'; });
 })();
 </script>
+<script>
+// A second click on Save while the first is still being sent would save twice, so a form goes out once.
+(() => {
+    const buttons = (form) => [...form.elements].filter((el) => el.type === 'submit');
+    document.addEventListener('submit', (e) => {
+        const form = e.target;
+        if (e.defaultPrevented || form.method !== 'post') return;
+        if (form.dataset.sending) { e.preventDefault(); return; }
+        form.dataset.sending = '1';
+        // After this event, so the clicked button's own value is still sent.
+        setTimeout(() => buttons(form).filter((b) => !b.disabled).forEach((b) => { b.disabled = true; b.dataset.locked = '1'; }));
+    });
+    // Back button: the browser can show the page as it was left, still locked.
+    window.addEventListener('pageshow', (e) => {
+        if (!e.persisted) return;
+        document.querySelectorAll('[data-sending]').forEach((form) => delete form.dataset.sending);
+        document.querySelectorAll('[data-locked]').forEach((b) => { b.disabled = false; delete b.dataset.locked; });
+    });
+})();
+</script>
 <dialog class="crm-dialog confirm-dialog" id="confirmDialog" aria-labelledby="confirmDialogTitle" aria-describedby="confirmDialogText">
     <div class="confirm-dialog-body">
         <span class="confirm-dialog-icon" aria-hidden="true">

@@ -138,10 +138,10 @@ class CaseStageTest extends TestCase
         $this->makeCase('MLD260933', 'New', ['stage' => 'New']);
 
         $tasks = collect($this->get('/')->assertOk()->assertSee('3 cases active or new')->viewData('taskQueue'));
-        $this->assertSame(2, $tasks->firstWhere('title', 'Cases awaiting appointment')['count']);
+        $this->assertSame(3, $tasks->firstWhere('title', 'Cases awaiting appointment')['count']);
 
         $listed = $this->get('/mi-reports?tab=appointment')->assertOk()->viewData('reportRecords')->pluck('reference')->sort()->values()->all();
-        $this->assertSame(['MLD260931', 'MLD260932'], $listed);
+        $this->assertSame(['MLD260931', 'MLD260932', 'MLD260933'], $listed);
     }
 
     public function test_snapshot_cards_count_and_filter_by_status(): void

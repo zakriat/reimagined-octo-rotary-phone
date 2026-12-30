@@ -62,10 +62,13 @@ class CaseStage
             ->orWhere(fn ($q) => $q->whereNull('data->stage')->where('status', $stage)));
     }
 
-    /** Leave out cases whose appointment is already booked: their status is Active too. */
-    public static function withoutAppointment(\Illuminate\Database\Eloquent\Builder $query): void
+    /**
+     * Cases waiting for an appointment, for the bell, the dashboard and the MI report alike: new or active,
+     * without those already booked (their status is Active too).
+     */
+    public static function awaitingAppointment(\Illuminate\Database\Eloquent\Builder $query): void
     {
-        $query->where(fn ($q) => $q->whereNull('data->stage')->orWhere('data->stage', '!=', 'Appointment scheduled'));
+        $query->whereIn('status', ['New', 'Active'])->where(fn ($q) => $q->whereNull('data->stage')->orWhere('data->stage', '!=', 'Appointment scheduled'));
     }
 
     /** The case's stage, or the stage its status stands for when it has none yet. */
