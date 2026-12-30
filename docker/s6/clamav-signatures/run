@@ -1,0 +1,5 @@
+#!/command/with-contenv sh
+if [ "${ONLINE_INTAKE_ENABLED:-false}" != true ]; then
+    exec sleep infinity
+fi
+exec freshclam --daemon --foreground --config-file=/var/www/html/docker/freshclam-online-intake.conf

@@ -1,0 +1,148 @@
+.mld-instruction-guide { max-width: 48rem; margin: 0 auto 1.25rem; color: var(--mld-brand-navy); }
+.mld-instruction-guide h2 { margin: 0 0 .7rem; font-size: clamp(1.25rem, 3vw, 1.7rem); }
+.mld-instruction-guide ol { display: grid; gap: .55rem; margin: 0; padding-inline-start: 1.35rem; list-style: decimal; line-height: 1.55; }
+.mld-instruction-preview > summary {
+  width: fit-content;
+  margin-inline: auto;
+  padding: .6rem .85rem;
+  color: var(--mld-brand-teal);
+  text-underline-offset: .2em;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.mld-instruction-preview-note {
+  margin: .5rem 0 1rem;
+  padding: .7rem .85rem;
+  border-inline-start: 3px solid var(--mld-muted-coral);
+  background: #f8efec;
+  color: var(--mld-brand-navy);
+}
+
+#formal-instruction-form [hidden],
+.mld-instruction-status[hidden] {
+  display: none !important;
+}
+
+.mld-instruction-progress {
+  color: var(--mld-brand-navy);
+  scroll-margin-top: clamp(6rem, 14vw, 9rem);
+}
+
+.mld-instruction-progress p {
+  margin: 0 0 .55rem;
+  color: var(--mld-brand-teal);
+  font-size: .85rem;
+  font-weight: 700;
+}
+
+.mld-instruction-progress ol {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(.25rem, 1.4vw, .7rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mld-instruction-progress li {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .25rem;
+  min-height: 54px;
+  padding: .4rem .2rem;
+  border: 1px solid #dae8e4;
+  border-radius: .65rem;
+  background: #f1f7f5;
+  font-size: .75rem;
+  text-align: center;
+}
+
+.mld-instruction-progress li > span:first-child { font-weight: 700; }
+.mld-instruction-progress li.is-complete { border-color: #a9d2cb; }
+#formal-instruction-form .mld-instruction-progress li[aria-current="step"] {
+  border-color: var(--mld-brand-teal);
+  background: var(--mld-brand-teal);
+  color: #fff;
+}
+
+#formal-instruction-form .mld-instruction-progress li[aria-current="step"] > span {
+  color: inherit !important;
+}
+
+.mld-instruction-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: .7rem;
+}
+
+.mld-instruction-navigation :is(.mld-instruction-back, .mld-instruction-next) {
+  min-height: 44px;
+  padding: .45rem 1.05rem;
+  border: 1px solid #b8d0c9;
+  border-radius: .625rem;
+  font-size: .8125rem;
+  font-weight: 400;
+}
+
+.mld-instruction-back {
+  background: #eef6f3;
+  color: var(--mld-brand-navy);
+}
+
+.mld-instruction-back:hover { background: #dbece6; }
+
+.mld-instruction-navigation button:focus-visible {
+  outline: 2px solid var(--mld-brand-navy);
+  outline-offset: 3px;
+}
+
+.mld-instruction-status {
+  margin-top: 1rem;
+  padding: .75rem 1rem;
+  border: 1px solid #a9d2cb;
+  border-radius: .75rem;
+  background: #eef6f3;
+  color: var(--mld-brand-navy);
+}
+
+.mld-instruction-status a { text-decoration: underline; }
+
+@media (max-width: 639px) {
+  .mld-utility-dock[data-instruction-overlap],
+  body:has(.mld-utility-dock[data-instruction-overlap] #lang-toggle-btn)
+    :is(#lang-toggle-btn-tooltip, #accessibility-toggle-btn-tooltip),
+  body:has(.mld-utility-dock[data-instruction-overlap] #whatsapp-toggle-btn)
+    :is(#whatsapp-toggle-btn-tooltip, #back-to-top-btn-tooltip) {
+    visibility: hidden;
+  }
+}
+
+@media (max-width: 480px) {
+  .mld-instruction-progress li { min-height: 34px; }
+  .mld-instruction-step-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+#formal-instruction-form [data-instruction-step] h2,
+.mld-instruction-step-label {
+  text-transform: uppercase;
+}
+
+.mld-instruction-status {
+  scroll-margin-top: 7rem;
+  scroll-margin-bottom: 8rem;
+}
+
+.mld-instruction-status[data-state="error"] {
+  border-color: #d4a299;
+  background: #fff2ee;
+}

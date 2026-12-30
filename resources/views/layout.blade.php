@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', ($company->name ?? 'ML Doctors') . ' · Case Management')</title>
     <link rel="stylesheet" href="/crm.css?v={{ filemtime(public_path('crm.css')) }}">
+    <link rel="stylesheet" href="/crm-compact.css?v={{ filemtime(public_path('crm-compact.css')) }}">
 </head>
 <body>
 @auth
@@ -18,6 +19,10 @@
         @if(auth()->user()->role !== 'client')
             <a class="client-view-toggle" href="/portal?preview=client" title="See the portal as a client sees it">
                 <span aria-hidden="true">◉</span> CASE VIEW<span class="cv-extra"> (CLIENT VIEW)</span>
+            </a>
+            <a class="user-guide-link" href="/user-guide" title="Open the CRM user guide" aria-label="Open the CRM user guide">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5c2.8-.9 5.3-.4 7.5 1.2 2.2-1.6 4.7-2.1 7.5-1.2v13c-2.8-.9-5.3-.4-7.5 1.2-2.2-1.6-4.7-2.1-7.5-1.2z"/><path d="M12 6.8v12.8"/></svg>
+                USER GUIDE
             </a>
         @endif
         <span class="role-session-pill">{{ auth()->user()->role === 'admin' ? 'Super Admin' : (\App\Models\User::PORTAL_TYPES[auth()->user()->portalType()] ?? ucfirst(auth()->user()->role)) }}</span>
@@ -291,6 +296,14 @@
                     FILE HANDLERS
                 </a>
             @endif
+        @endif
+
+        @if(auth()->user()->role !== 'client')
+        <div class="group">HELP &amp; SUPPORT</div>
+        <a class="nav {{ request()->is('user-guide') ? 'sel' : '' }}" href="/user-guide">
+            <span class="motif"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 5.5c3.5-1 7.2-.5 11 2v19c-3.8-2.5-7.5-3-11-2zM27 5.5c-3.5-1-7.2-.5-11 2v19c3.8-2.5 7.5-3 11-2z" fill="#e8f1f5" stroke="#253246" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 11h4M8.5 15h4M19.5 11h4M19.5 15h4" stroke="#65a483" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+            USER GUIDE
+        </a>
         @endif
 
         @if(auth()->user()->role !== 'admin')

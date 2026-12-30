@@ -1,0 +1,20 @@
+.mld-utility-tooltip {
+  position: fixed;
+  z-index: 9991;
+  max-inline-size: min(17rem, calc(100vw - 1rem));
+  padding: .55rem .7rem;
+  border: 1px solid rgb(255 255 255 / .25);
+  border-radius: .5rem;
+  background: var(--mld-brand-navy, #1a1d4a);
+  color: #fff;
+  box-shadow: 0 4px 12px rgb(26 29 74 / .25);
+  font-size: .8125rem;
+  line-height: 1.4;
+}
+.mld-utility-tooltip[hidden] { display: none; }
+.mld-utility-tooltip strong { display: block; }
+[data-utility-tooltip-trigger] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}

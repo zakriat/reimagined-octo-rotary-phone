@@ -7,9 +7,16 @@ USER root
 # Extensions the CRM needs on top of the image's defaults (pdo_mysql, zip, mbstring, opcache… are built in).
 RUN install-php-extensions gd exif bcmath intl
 
+# Scan website submissions inside the CRM container before storing them.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends clamav clamav-freshclam \
+    && rm -rf /var/lib/apt/lists/*
+
 # Laravel scheduler (hourly Xero sync) as a supervised background service next to PHP-FPM and Nginx.
 COPY --chmod=755 docker/s6/laravel-scheduler /etc/s6-overlay/s6-rc.d/laravel-scheduler
 RUN touch /etc/s6-overlay/user-bundles.d/user/contents.d/laravel-scheduler
+COPY --chmod=755 docker/s6/clamav-signatures /etc/s6-overlay/s6-rc.d/clamav-signatures
+RUN touch /etc/s6-overlay/user-bundles.d/user/contents.d/clamav-signatures
 
 # Startup step that makes sure the storage folders exist on the mounted volume.
 COPY --chmod=755 docker/entrypoint.d/ /etc/entrypoint.d/
@@ -34,7 +41,11 @@ COPY --chown=www-data:www-data composer.json composer.lock ./
 RUN composer install --no-dev --no-interaction --prefer-dist --no-scripts --no-autoloader --no-progress
 
 COPY --chown=www-data:www-data . .
-RUN composer dump-autoload --optimize --no-dev \
+RUN find resources/online-intake-assets -type f -name '*.base64' -exec sh -c 'for source; do \
+      target="public/online-instructions-assets/${source#resources/online-intake-assets/}"; \
+      mkdir -p "$(dirname "$target")" && base64 -d "$source" > "${target%.base64}" || exit 1; \
+    done' sh {} + \
+    && composer dump-autoload --optimize --no-dev \
     && php artisan package:discover --ansi \
     && mkdir -p storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions \
                 storage/framework/views storage/logs bootstrap/cache

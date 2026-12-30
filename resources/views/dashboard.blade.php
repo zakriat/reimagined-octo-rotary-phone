@@ -40,7 +40,7 @@
             <div class="admin-task-grid">
                 @foreach($taskQueue as $task)
                     <a class="admin-task-card tone-{{ $task['tone'] }}" href="{{ $task['url'] }}">
-                        <span class="admin-task-icon">{{ $task['icon'] }}</span>
+                        <span class="admin-task-icon">@include('partials.compact-motif', ['icon' => match($task['tone']) { 'coral' => 'instructions', 'amber' => 'appointments', 'blue' => 'reports', 'green' => 'financials', default => 'guide' }])</span>
                         <span class="admin-task-copy">
                             <strong>{{ $task['title'] }}</strong>
                             <small>{{ $task['desc'] }}</small>
@@ -61,34 +61,34 @@
             <div class="admin-shortcuts">
                 @if(auth()->user()->canAccess('cases'))
                     <a class="admin-shortcut shortcut-coral" href="/records/cases/create">
-                        <span class="shortcut-icon">＋</span>
+                        <span class="shortcut-icon">@include('partials.compact-motif', ['icon' => 'instructions'])</span>
                         <span><strong>Review New Instructions</strong><small>Check intake drafts and source letters</small></span>
                     </a>
                 @endif
                 @if(auth()->user()->role === 'admin')
                     <a class="admin-shortcut shortcut-blue" href="/settings#access-users">
-                        <span class="shortcut-icon">♙</span>
+                        <span class="shortcut-icon">@include('partials.compact-motif', ['icon' => 'profile'])</span>
                         <span><strong>Access &amp; Users</strong><small>Review case access and user requests</small></span>
                     </a>
                     <a class="admin-shortcut shortcut-green" href="/settings">
-                        <span class="shortcut-icon">⚙</span>
+                        <span class="shortcut-icon">@include('partials.compact-motif', ['icon' => 'settings'])</span>
                         <span><strong>System Settings</strong><small>Company, profile and menu access</small></span>
                     </a>
                 @endif
                 @if(auth()->user()->canAccess('invoices'))
                     <a class="admin-shortcut shortcut-coral" href="/financials">
-                        <span class="shortcut-icon">£</span>
+                        <span class="shortcut-icon">@include('partials.compact-motif', ['icon' => 'financials'])</span>
                         <span><strong>Billing / Financials</strong><small>Review invoices and payment status</small></span>
                     </a>
                 @endif
                 @if(auth()->user()->canAccess('contacts'))
                     <a class="admin-shortcut shortcut-blue" href="/records/contacts">
-                        <span class="shortcut-icon">▤</span>
+                        <span class="shortcut-icon">@include('partials.compact-motif', ['icon' => 'directories'])</span>
                         <span><strong>Master Directories</strong><small>Experts and instructing parties</small></span>
                     </a>
                 @endif
                 <a class="admin-shortcut shortcut-green" href="/mi-reports">
-                    <span class="shortcut-icon">▥</span>
+                    <span class="shortcut-icon">@include('partials.compact-motif', ['icon' => 'mi'])</span>
                     <span><strong>MI Reports</strong><small>Generate management case lists</small></span>
                 </a>
             </div>
