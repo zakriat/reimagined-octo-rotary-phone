@@ -106,6 +106,12 @@ class SafeEditingTest extends TestCase
         $save('Twin LLP')->assertSessionHasNoErrors();
         $this->post('/records/contacts', ['type' => 'Solicitor', 'name' => 'Taken LLP'])->assertSessionHasErrors('name');
         $save('taken llp')->assertSessionHasErrors('name');
+        // Changing the type in the same save, or first, doesn't get round it.
+        $this->put('/records/contacts/'.$firm->id, ['type' => 'Insurer', 'name' => 'Taken LLP'])->assertSessionHasErrors('name');
+        $this->make('cases', 'B', ['instructing_party' => 'Taken LLP'], ['reference' => 'MLD250002']);
+        $insurer = $this->make('contacts', 'Taken LLP', ['type' => 'Insurer', 'name' => 'Taken LLP']);
+        $login = User::factory()->create(['role' => 'client', 'portal_type' => 'ip_partner', 'active' => true, 'contact_id' => $insurer->id]);
+        $this->assertSame([], Portal::caseIds($login));
         $save('Single LLP')->assertSessionHasNoErrors()->assertSessionHas('warning');
         $this->assertSame('Twin LLP', $case->fresh()->data['instructing_party']);
     }

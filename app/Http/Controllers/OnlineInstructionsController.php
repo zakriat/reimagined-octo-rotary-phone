@@ -202,7 +202,7 @@ class OnlineInstructionsController extends Controller
         abort_unless($user->isIp() && ! $user->portal_refused_at && $user->contact_id, 403);
 
         $firm = $user->firm;
-        abort_unless($firm && $firm->module === 'contacts' && ! $firm->isArchived(), 403);
+        abort_unless($firm && $firm->module === 'contacts' && ($firm->data['type'] ?? null) === 'Solicitor' && ! $firm->isArchived(), 403);
         return $firm;
     }
 

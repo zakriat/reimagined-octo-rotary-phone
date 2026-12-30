@@ -24,7 +24,8 @@ class Portal
     /** All cases, keyed by nothing, that the firm instructed (matched on the instructing party name). */
     private static function firmCases(?CrmRecord $firm): Collection
     {
-        if (! $firm) {
+        // Only an instructing party's name is kept unique, so no other kind of contact may match cases by name.
+        if (($firm?->data['type'] ?? null) !== 'Solicitor') {
             return collect();
         }
 

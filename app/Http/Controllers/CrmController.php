@@ -568,7 +568,7 @@ class CrmController extends Controller
             }
         }
         $renamed = $oldFirm !== null && trim($data['name']) !== trim($oldFirm);
-        $newFirmName = $module === 'contacts' && ($data['type'] ?? null) === 'Solicitor' && ($oldFirm === null || Portal::key($data['name']) !== Portal::key($oldFirm));
+        $newFirmName = $module === 'contacts' && ($oldFirm !== null || ($data['type'] ?? null) === 'Solicitor') && ($oldFirm === null || Portal::key($data['name']) !== Portal::key($oldFirm));
         if ($newFirmName && $this->firmsNamed($data['name'], $record->id)) {
             // The portal finds a firm's cases by its name, so two firms with one name would see each other's cases.
             throw ValidationException::withMessages(['name' => 'Another instructing party is already called “'.trim($data['name']).'”. Use a different name.']);
