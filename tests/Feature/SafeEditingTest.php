@@ -31,7 +31,7 @@ class SafeEditingTest extends TestCase
 
     private function openedAt(string $url): string
     {
-        preg_match('/name="_opened_at" value="(\d+)"/', $this->get($url)->assertOk()->getContent(), $m);
+        preg_match('/name="_opened_at" value="(\d+-\w+)"/', $this->get($url)->assertOk()->getContent(), $m);
 
         return $m[1] ?? $this->fail('No _opened_at on '.$url);
     }
@@ -53,7 +53,7 @@ class SafeEditingTest extends TestCase
 
         // The page comes back with Omar's typing and the new time, so saving again goes through.
         $page = $this->get($url.'/edit')->assertSee('value="York"', false);
-        preg_match('/name="_opened_at" value="(\d+)"/', $page->getContent(), $m);
+        preg_match('/name="_opened_at" value="(\d+-\w+)"/', $page->getContent(), $m);
         $this->put($url, ['phone' => '2', 'city' => 'York', '_opened_at' => $m[1]] + $form)->assertSessionHasNoErrors();
         $this->assertSame(['2', 'York'], [$case->fresh()->data['phone'], $case->fresh()->data['city']]);
     }
@@ -79,6 +79,7 @@ class SafeEditingTest extends TestCase
         $partner = User::factory()->create(['role' => 'client', 'portal_type' => 'ip_partner', 'active' => true, 'contact_id' => $firm->id]);
         $updated = $open->updated_at->timestamp;
 
+        $opened = $this->actingAs($this->omar)->openedAt('/records/cases/'.$open->id.'/edit');
         $this->travel(5)->minutes();
         $this->actingAs($this->sara)->put('/records/contacts/'.$firm->id, ['type' => 'Solicitor', 'name' => 'New LLP'])
             ->assertSessionHasNoErrors()->assertSessionHas('success', 'Saved successfully. The new name is also on 2 linked cases.');
@@ -87,6 +88,11 @@ class SafeEditingTest extends TestCase
         $name = fn (CrmRecord $rec) => CrmRecord::withArchived()->find($rec->id)->data['instructing_party'];
         $this->assertSame(['New LLP', 'New LLP', 'Old LLP London', 'Old LLP'], array_map($name, [$open, $archived, $other, $invoice]));
         $this->assertSame($updated, $open->fresh()->updated_at->timestamp);
+        $this->assertDatabaseHas('audit_events', ['record_id' => $open->id, 'user_id' => $this->sara->id]);
+        // A case page opened before the rename can't put the old name back unseen.
+        $this->actingAs($this->omar)->put('/records/cases/'.$open->id, ['client_name' => 'A', 'status' => 'New', 'instructing_party' => 'Old LLP', '_opened_at' => $opened])
+            ->assertSessionHasErrors('_opened_at');
+        $this->assertSame('New LLP', $name($open));
     }
 
     public function test_a_shared_firm_name_never_moves_or_mixes_cases(): void
@@ -98,6 +104,7 @@ class SafeEditingTest extends TestCase
         $save = fn (string $name) => $this->actingAs($this->sara)->put('/records/contacts/'.$firm->id, ['type' => 'Solicitor', 'name' => $name]);
 
         $save('Twin LLP')->assertSessionHasNoErrors();
+        $this->post('/records/contacts', ['type' => 'Solicitor', 'name' => 'Taken LLP'])->assertSessionHasErrors('name');
         $save('taken llp')->assertSessionHasErrors('name');
         $save('Single LLP')->assertSessionHasNoErrors()->assertSessionHas('warning');
         $this->assertSame('Twin LLP', $case->fresh()->data['instructing_party']);

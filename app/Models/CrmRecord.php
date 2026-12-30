@@ -41,6 +41,12 @@ class CrmRecord extends Model
         return $this->archived_at !== null;
     }
 
+    /** Changes whenever the record does, also when its "last updated" is kept (a firm rename). Starts with that time. */
+    public function version(): string
+    {
+        return $this->updated_at?->timestamp.'-'.substr(md5(json_encode($this->data)), 0, 12);
+    }
+
     public function archivedBy()
     {
         return $this->belongsTo(User::class, 'archived_by');

@@ -568,7 +568,8 @@ class CrmController extends Controller
             }
         }
         $renamed = $oldFirm !== null && trim($data['name']) !== trim($oldFirm);
-        if ($renamed && Portal::key($data['name']) !== Portal::key($oldFirm) && $this->firmsNamed($data['name'], $record->id)) {
+        $newFirmName = $module === 'contacts' && ($data['type'] ?? null) === 'Solicitor' && ($oldFirm === null || Portal::key($data['name']) !== Portal::key($oldFirm));
+        if ($newFirmName && $this->firmsNamed($data['name'], $record->id)) {
             // The portal finds a firm's cases by its name, so two firms with one name would see each other's cases.
             throw ValidationException::withMessages(['name' => 'Another instructing party is already called “'.trim($data['name']).'”. Use a different name.']);
         }
@@ -651,7 +652,7 @@ class CrmController extends Controller
                 }
             }
             if ($renamed && ! $this->firmsNamed($oldFirm, $record->id)) {
-                $renamedCases = $this->renameFirmOnCases($oldFirm, $record->title);
+                $renamedCases = $this->renameFirmOnCases($r, $oldFirm, $record->title);
             }
             $changes = $wasNew ? [] : \App\Support\Activity::changes($module, $before, $data, $def['fields']);
             $entry = $wasNew ? \App\Support\Activity::created($record) : ($changes ? \App\Support\Activity::summary($changes) : null);
@@ -724,25 +725,27 @@ class CrmController extends Controller
     /** Stop a save when someone else saved the record after this page was opened, so their changes aren't overwritten unseen. */
     private function refuseIfChanged(Request $r, CrmRecord $record): void
     {
-        $opened = (int) $r->input('_opened_at');
-        if (! $record->exists || ! $opened || ! $record->updated_at || $record->updated_at->timestamp === $opened) {
+        $version = (string) $r->input('_opened_at');
+        $opened = (int) $version;
+        if (! $record->exists || ! $opened || $version === $record->version()) {
             return;
         }
         $last = DB::table('audit_events')->join('users', 'users.id', '=', 'audit_events.user_id')
             ->where('record_id', $record->id)->where('action', 'like', 'Updated%')
             ->where('audit_events.created_at', '>', \Carbon\Carbon::createFromTimestamp($opened, config('app.timezone')))
-            ->orderByDesc('audit_events.id')->first(['users.name', 'audit_events.action']);
+            ->orderByDesc('audit_events.id')->first(['users.name', 'audit_events.action', 'audit_events.created_at']);
+        $when = $last ? \Carbon\Carbon::parse($last->created_at) : $record->updated_at;
 
         throw ValidationException::withMessages(['_opened_at' => ($last->name ?? 'Someone else').' saved this record at '
-            .$record->updated_at->format('H:i').' on '.$record->updated_at->format('d/m/Y').', after you opened it.'
+            .$when?->format('H:i').' on '.$when?->format('d/m/Y').', after you opened it.'
             .($last ? ' '.\Illuminate\Support\Str::limit($last->action, 300).'.' : '')
             .' Your changes are not saved yet; they are still in the form. Check them, choose any files again, then save again to replace the other changes.']);
     }
 
     /** Is there another instructing party with this name (archived ones included)? */
-    private function firmsNamed(string $name, int $exceptId): bool
+    private function firmsNamed(string $name, ?int $exceptId): bool
     {
-        return CrmRecord::withArchived()->where('module', 'contacts')->where('data->type', 'Solicitor')->whereKeyNot($exceptId)
+        return CrmRecord::withArchived()->where('module', 'contacts')->where('data->type', 'Solicitor')->when($exceptId, fn ($q) => $q->whereKeyNot($exceptId))
             ->pluck('title')->contains(fn ($title) => Portal::key($title) === Portal::key($name));
     }
 
@@ -750,14 +753,18 @@ class CrmController extends Controller
      * Put a renamed firm's new name on its cases and referrals, which hold it as text. Invoices keep the name they were
      * issued with. The records' "last updated" stays, so the case lists don't reorder.
      */
-    private function renameFirmOnCases(string $old, string $new): int
+    private function renameFirmOnCases(Request $r, string $old, string $new): int
     {
         $records = CrmRecord::withArchived()->whereIn('module', ['cases', 'diagnostics', 'rehab'])->get()
             ->filter(fn ($rec) => Portal::key($rec->data['instructing_party'] ?? '') === Portal::key($old));
         foreach ($records as $rec) {
+            $changes = \App\Support\Activity::changes($rec->module, $rec->data, ['instructing_party' => $new], config('crm.'.$rec->module.'.fields'));
             $rec->timestamps = false;
             $rec->data = array_merge($rec->data, ['instructing_party' => $new]);
             $rec->save();
+            if ($changes) {
+                $this->audit($r, \App\Support\Activity::summary($changes), $rec->id, $changes);
+            }
         }
 
         return $records->count();
