@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\CrmRecord;
 use App\Models\User;
+use App\Support\Portal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class CrmController extends Controller
 {
@@ -469,6 +471,8 @@ class CrmController extends Controller
             }
             $this->contactGate($r, $r->input('type', $record->data['type'] ?? null), 'edit');
         }
+        $this->refuseIfChanged($r, $record);
+        $oldFirm = $module === 'contacts' && $record->exists && ($record->data['type'] ?? null) === 'Solicitor' ? $record->title : null;
         $rules = [];
         foreach ($def['fields'] as $key => $type) {
             $requiredKeys = ['reference', 'client_name', 'name', 'title', 'status', 'case_id', 'amount', 'starts_at', 'type'];
@@ -563,6 +567,12 @@ class CrmController extends Controller
                 $data['reference'] = $module === 'diagnostics' ? CrmRecord::nextCaseReference('DX') : CrmRecord::nextCaseReference('RX');
             }
         }
+        $renamed = $oldFirm !== null && trim($data['name']) !== trim($oldFirm);
+        if ($renamed && Portal::key($data['name']) !== Portal::key($oldFirm) && $this->firmsNamed($data['name'], $record->id)) {
+            // The portal finds a firm's cases by its name, so two firms with one name would see each other's cases.
+            throw ValidationException::withMessages(['name' => 'Another instructing party is already called “'.trim($data['name']).'”. Use a different name.']);
+        }
+        $renamedCases = 0;
         $replacedFiles = [];
         if ($module === 'contacts' && $r->hasFile('compliance_files')) {
             $docs = $record->data['compliance_documents'] ?? [];
@@ -594,7 +604,7 @@ class CrmController extends Controller
         if ($module === 'appointments' && $dueDate && ! empty($data['starts_at'])) {
             $dueDate = \Carbon\Carbon::parse($data['starts_at'])->toDateString();
         }
-        DB::transaction(function () use ($r, $module, $record, $data, $def, $wasNew, $before, $status, $dueDate) {
+        DB::transaction(function () use ($r, $module, $record, $data, $def, $wasNew, $before, $status, $dueDate, $renamed, $oldFirm, &$renamedCases) {
             $record->fill([
                 'module' => $module,
                 'case_id' => $data['case_id'] ?? null,
@@ -639,6 +649,9 @@ class CrmController extends Controller
                         ]);
                     }
                 }
+            }
+            if ($renamed && ! $this->firmsNamed($oldFirm, $record->id)) {
+                $renamedCases = $this->renameFirmOnCases($oldFirm, $record->title);
             }
             $changes = $wasNew ? [] : \App\Support\Activity::changes($module, $before, $data, $def['fields']);
             $entry = $wasNew ? \App\Support\Activity::created($record) : ($changes ? \App\Support\Activity::summary($changes) : null);
@@ -699,7 +712,55 @@ class CrmController extends Controller
             return redirect('/records/cases/'.$record->id.'/edit?tab='.$returnTab.$anchor)->with('success', 'Saved successfully.');
         }
 
-        return redirect('/records/'.$module.'/'.$record->id)->with('success', 'Saved successfully.');
+        $redirect = redirect('/records/'.$module.'/'.$record->id)
+            ->with('success', 'Saved successfully.'.($renamedCases ? ' The new name is also on '.$renamedCases.' linked case'.($renamedCases === 1 ? '' : 's').'.' : ''));
+        if ($renamed && $this->firmsNamed($oldFirm, $record->id)) {
+            $redirect->with('warning', 'Another instructing party is also called “'.$oldFirm.'”, so cases with that name were not changed. Update this firm’s cases by hand.');
+        }
+
+        return $redirect;
+    }
+
+    /** Stop a save when someone else saved the record after this page was opened, so their changes aren't overwritten unseen. */
+    private function refuseIfChanged(Request $r, CrmRecord $record): void
+    {
+        $opened = (int) $r->input('_opened_at');
+        if (! $record->exists || ! $opened || ! $record->updated_at || $record->updated_at->timestamp === $opened) {
+            return;
+        }
+        $last = DB::table('audit_events')->join('users', 'users.id', '=', 'audit_events.user_id')
+            ->where('record_id', $record->id)->where('action', 'like', 'Updated%')
+            ->where('audit_events.created_at', '>', \Carbon\Carbon::createFromTimestamp($opened, config('app.timezone')))
+            ->orderByDesc('audit_events.id')->first(['users.name', 'audit_events.action']);
+
+        throw ValidationException::withMessages(['_opened_at' => ($last->name ?? 'Someone else').' saved this record at '
+            .$record->updated_at->format('H:i').' on '.$record->updated_at->format('d/m/Y').', after you opened it.'
+            .($last ? ' '.\Illuminate\Support\Str::limit($last->action, 300).'.' : '')
+            .' Your changes are not saved yet; they are still in the form. Check them, choose any files again, then save again to replace the other changes.']);
+    }
+
+    /** Is there another instructing party with this name (archived ones included)? */
+    private function firmsNamed(string $name, int $exceptId): bool
+    {
+        return CrmRecord::withArchived()->where('module', 'contacts')->where('data->type', 'Solicitor')->whereKeyNot($exceptId)
+            ->pluck('title')->contains(fn ($title) => Portal::key($title) === Portal::key($name));
+    }
+
+    /**
+     * Put a renamed firm's new name on its cases and referrals, which hold it as text. Invoices keep the name they were
+     * issued with. The records' "last updated" stays, so the case lists don't reorder.
+     */
+    private function renameFirmOnCases(string $old, string $new): int
+    {
+        $records = CrmRecord::withArchived()->whereIn('module', ['cases', 'diagnostics', 'rehab'])->get()
+            ->filter(fn ($rec) => Portal::key($rec->data['instructing_party'] ?? '') === Portal::key($old));
+        foreach ($records as $rec) {
+            $rec->timestamps = false;
+            $rec->data = array_merge($rec->data, ['instructing_party' => $new]);
+            $rec->save();
+        }
+
+        return $records->count();
     }
 
     /** Add an instructing party, medical expert or provider from a pop-up without leaving the page. */

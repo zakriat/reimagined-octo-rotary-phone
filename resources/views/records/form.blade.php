@@ -54,6 +54,7 @@
         action="/records/cases/{{ $record->id }}">
         @csrf
         @method('PUT')
+        @include('records.partials.opened-at')
         {{-- The tab open when saving; the page comes back to it after the save. --}}
         <input type="hidden" name="_return_tab" value="{{ request('tab', 'timeline') }}" data-return-tab>
 
@@ -1697,6 +1698,7 @@
                 @if($record->exists)
                     @method('PUT')
                 @endif
+                @include('records.partials.opened-at')
 
                 @include('records.partials.dropzone', ['name' => 'document', 'id' => 'instructionFile', 'label' => 'Instruction letter or source document', 'hint' => 'Email from Outlook (.eml/.msg), PDF or scan, Word (.doc/.docx), RTF, ODT, Excel, text or picture · 25 MB maximum · read by AI, then checked by you', 'accept' => '.eml,.msg,.pdf,.doc,.docx,.dot,.dotx,.rtf,.odt,.xls,.xlsx,.txt,.csv,.htm,.html,.jpg,.jpeg,.png,.gif,.webp,.tif,.tiff,.bmp,.heic', 'drop' => 'Drop the instruction email or letter here', 'badge' => 'PRIVATE SOURCE FILE', 'empty' => 'No source document selected.'])
                 @include('records.partials.intake-ai')
@@ -1872,6 +1874,7 @@
                 action="/records/diagnostics{{ $record->exists ? '/' . $record->id : '' }}">
                 @csrf
                 @if($record->exists) @method('PUT') @endif
+                @include('records.partials.opened-at')
                 <input type="hidden" name="reference" value="{{ old('reference', $record->reference ?: $suggestedRef) }}">
 
                 <div class="subpanel-head">Basic Information</div>
@@ -2041,6 +2044,7 @@
                 action="/records/rehab{{ $record->exists ? '/' . $record->id : '' }}">
                 @csrf
                 @if($record->exists) @method('PUT') @endif
+                @include('records.partials.opened-at')
                 <input type="hidden" name="reference" value="{{ old('reference', $record->reference ?: $suggestedRef) }}">
 
                 <div class="subpanel-head">Rehab/RX Details</div>
@@ -2488,6 +2492,7 @@
         @if($record->exists)
             @method('PUT')
         @endif
+        @include('records.partials.opened-at')
 
         <div class="fieldgrid">
             {{-- Long text boxes go after the normal fields so rows stay full. --}}

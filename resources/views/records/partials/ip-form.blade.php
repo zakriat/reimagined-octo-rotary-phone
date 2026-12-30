@@ -9,6 +9,7 @@
         @if($record->exists)
             @method('PUT')
         @endif
+        @include('records.partials.opened-at')
         <input type="hidden" name="type" value="Solicitor">
 
         <div class="company-form-head">

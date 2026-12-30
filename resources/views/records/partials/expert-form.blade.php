@@ -14,6 +14,7 @@
         @if($record->exists)
             @method('PUT')
         @endif
+        @include('records.partials.opened-at')
         <input type="hidden" name="type" value="Expert">
         <input type="hidden" name="_expert_form" value="1">
 

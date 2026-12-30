@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\DB;
  */
 class Portal
 {
-    private static function key(?string $value): string
+    /** Names are compared ignoring capitals and outer spaces. */
+    public static function key(?string $value): string
     {
         return mb_strtolower(trim((string) $value));
     }
