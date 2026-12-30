@@ -40,7 +40,7 @@ class WorkflowController extends Controller
         $month = $r->validate(['month' => 'nullable|date_format:Y-m'])['month'] ?? now()->format('Y-m');
         $monthDate = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
 
-        $allowedModules = array_keys(array_filter(config('crm'), fn ($v, $k) => $r->user()->canAccess($k), ARRAY_FILTER_USE_BOTH));
+        $allowedModules = array_keys(array_filter(config('crm'), fn ($v, $k) => $r->user()->canOpen($k), ARRAY_FILTER_USE_BOTH));
         // Blue: appointments, diagnostics, rehab. Red and green come from each case's own due dates (below).
         $records = CrmRecord::whereIn('module', array_intersect($allowedModules, ['appointments', 'diagnostics', 'rehab']))->get();
         $cases = in_array('cases', $allowedModules, true) ? CrmRecord::where('module', 'cases')->get()->keyBy('id') : collect();

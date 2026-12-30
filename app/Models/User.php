@@ -54,6 +54,13 @@ class User extends Authenticatable
         return $this->can_($module, 'view');
     }
 
+    /** May open the module's records: those linked to a medical case need access to Medical Cases too. */
+    public function canOpen(string $module): bool
+    {
+        return $this->canAccess($module)
+            && ($module === 'cases' || ! isset(config('crm.'.$module.'.fields')['case_id']) || $this->canAccess('cases'));
+    }
+
     /** Edit: create and change records, add notes, upload documents ("rehab:edit"). */
     public function canEdit(string $module): bool
     {

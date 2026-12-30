@@ -16,10 +16,7 @@ class CrmController extends Controller
     private function definition(Request $r, string $module): array
     {
         abort_unless(array_key_exists($module, config('crm')), 404);
-        abort_unless($r->user()->canAccess($module), 403);
-        if ($module !== 'cases' && isset(config('crm')[$module]['fields']['case_id'])) {
-            abort_unless($r->user()->canAccess('cases'), 403);
-        }
+        abort_unless($r->user()->canOpen($module), 403);
 
         return config('crm.'.$module);
     }
@@ -149,7 +146,8 @@ class CrmController extends Controller
             ? $recentCasesQuery->latest('updated_at')->limit(10)->get()
             : collect();
 
-        $due = CrmRecord::whereIn('module', array_keys($counts))
+        $openable = array_filter(array_keys($counts), $r->user()->canOpen(...));
+        $due = CrmRecord::whereIn('module', $openable)
             ->whereNotNull('due_date')
             ->whereNotIn('status', ['Completed', 'Archived', 'Done', 'Paid', 'Void', 'Cancelled', 'Sent'])
             ->orderBy('due_date')
@@ -161,7 +159,7 @@ class CrmController extends Controller
             ->leftJoin('crm_records', 'crm_records.id', '=', 'audit_events.record_id')
             // Entries name clients, so staff only get those of records they may open. Without a record (e.g. a deleted case): admins only.
             ->when($r->user()->role !== 'admin', fn ($q) => $q->where(fn ($q) => $q
-                ->whereIn('crm_records.module', array_diff(array_keys($counts), ['contacts']))
+                ->whereIn('crm_records.module', array_diff($openable, ['contacts']))
                 ->orWhere(fn ($q) => $q->where('crm_records.module', 'contacts')->whereIn('crm_records.data->type', $r->user()->contactTypes()))))
             ->select('audit_events.*', 'users.name as user_name', 'crm_records.reference as record_ref', 'crm_records.module as record_module', 'crm_records.title as record_title')
             ->latest('audit_events.created_at')

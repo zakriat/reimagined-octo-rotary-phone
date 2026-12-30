@@ -33,15 +33,25 @@ class CountsAndTotalsTest extends TestCase
     public function test_latest_activity_only_names_records_the_user_may_open(): void
     {
         $log = fn (?CrmRecord $rec, string $action) => DB::table('audit_events')->insert(['user_id' => $this->admin->id, 'action' => $action, 'record_id' => $rec?->id, 'created_at' => now()]);
-        $log($this->make('diagnostics', 'Dina Scan'), 'Created Diagnostic Dina Scan');
+        $log($this->make('diagnostics', 'Dina Scan', ['due_date' => '2026-12-16']), 'Created Diagnostic Dina Scan');
+        $log($this->make('invoices', 'Secret Invoice', ['due_date' => '2026-12-16']), 'Created Invoice Secret Invoice');
         $log($this->make('contacts', 'Dr Expert', ['data' => ['type' => 'Expert']]), 'Created Dr Expert');
         $log($this->make('contacts', 'Secret Firm', ['data' => ['type' => 'Solicitor']]), 'Created Secret Firm');
-        $log($this->make('cases', 'Secret Client'), 'Created Medical case Secret Client');
+        $log($this->make('cases', 'Carla Case'), 'Created Medical case Carla Case');
         $log(null, 'Permanently deleted Secret Case');
 
-        $staff = User::factory()->create(['role' => 'staff', 'active' => true, 'permissions' => ['diagnostics', 'experts']]);
-        $this->actingAs($staff)->get('/')->assertOk()->assertSee('Dina Scan')->assertSee('Dr Expert')->assertDontSee('Secret');
-        $this->actingAs($this->admin)->get('/')->assertSee('Secret Client')->assertSee('Permanently deleted Secret Case');
+        $staff = User::factory()->create(['role' => 'staff', 'active' => true, 'permissions' => ['cases', 'diagnostics', 'experts']]);
+        $this->actingAs($staff)->get('/')->assertOk()->assertSee('Dina Scan')->assertSee('Carla Case')->assertSee('Dr Expert')->assertDontSee('Secret');
+
+        // Diagnostics belong to medical cases, so without Medical Cases they can't be opened, or seen here.
+        $staff->update(['permissions' => ['diagnostics', 'experts']]);
+        $this->actingAs($staff->fresh())->get('/')->assertOk()->assertSee('Dr Expert')->assertDontSee('Dina Scan')->assertDontSee('Carla Case')->assertDontSee('Secret');
+        $this->get('/records/diagnostics')->assertForbidden();
+        $staff->update(['permissions' => ['diagnostics', 'calendar']]);
+        $this->actingAs($staff->fresh())->get('/calendar')->assertOk()->assertDontSee('Dina Scan');
+        $staff->update(['permissions' => ['cases', 'diagnostics', 'calendar']]);
+        $this->actingAs($staff->fresh())->get('/calendar')->assertOk()->assertSee('Dina Scan');
+        $this->actingAs($this->admin)->get('/')->assertSee('Secret Invoice')->assertSee('Permanently deleted Secret Case');
     }
 
     public function test_bell_dashboard_and_list_agree_on_cases_waiting_for_an_appointment(): void

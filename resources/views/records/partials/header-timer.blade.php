@@ -5,7 +5,7 @@
     $timerRecord = ($timerCaseId ? \App\Models\CrmRecord::whereIn('module', ['cases', 'rehab', 'diagnostics'])->find($timerCaseId) : null)
         ?? \App\Models\CrmRecord::where('module', 'cases')->latest('updated_at')->latest('id')->first(); // as the layout's $latestCaseId
 @endphp
-@if($timerRecord && auth()->user()->role !== 'client' && auth()->user()->canAccess($timerRecord->module))
+@if($timerRecord && auth()->user()->role !== 'client' && auth()->user()->canOpen($timerRecord->module))
     @include('records.partials.case-timer', [
         'record' => $timerRecord,
         'timeEntries' => \Illuminate\Support\Facades\DB::table('time_entries')
