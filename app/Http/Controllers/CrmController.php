@@ -230,6 +230,9 @@ class CrmController extends Controller
     public function index(Request $r, string $module)
     {
         $def = $this->definition($r, $module);
+        if ($module === 'appointments') {
+            return redirect('/records/cases');
+        }
         $q = CrmRecord::where('module', $module);
 
         // Lists by case kind (reference prefix): Medical Cases = MLD…, Rehabilitation = RX…, Diagnostics = DX….
@@ -355,6 +358,9 @@ class CrmController extends Controller
     public function form(Request $r, string $module, ?int $id = null)
     {
         $def = $this->definition($r, $module);
+        if ($module === 'appointments') {
+            return $this->appointmentInItsCase($id);
+        }
         $record = $id ? $this->record($module, $id) : new CrmRecord;
         if (! $record->exists) {
             $this->mayEdit($r, $module);
@@ -878,9 +884,23 @@ class CrmController extends Controller
         return Storage::disk('local')->download($doc['path'], $doc['name'] ?? 'document', ['X-Content-Type-Options' => 'nosniff']);
     }
 
+    /** Appointments have no pages of their own: open the case (Expert Assignment tab) or rehab/diagnostic record they belong to. */
+    private function appointmentInItsCase(?int $id)
+    {
+        $parent = $id ? CrmRecord::withArchived()->find($this->record('appointments', $id, true)->case_id) : null;
+        if (! $parent) {
+            return redirect('/records/cases');
+        }
+
+        return redirect('/records/'.$parent->module.'/'.$parent->id.($parent->module === 'cases' && ! $parent->isArchived() ? '/edit?tab=expert' : ''));
+    }
+
     public function show(Request $r, string $module, int $id)
     {
         $def = $this->definition($r, $module);
+        if ($module === 'appointments') {
+            return $this->appointmentInItsCase($id);
+        }
         $record = $this->record($module, $id, true);
         $readOnly = ! $r->user()->canEdit($module);
         $canDelete = $r->user()->canDelete($module);

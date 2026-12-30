@@ -124,8 +124,10 @@ class CrmTest extends TestCase
     {
         $this->actingAs($this->admin());
         foreach (array_keys(config('crm')) as $module) {
-            $this->get('/records/'.$module)->assertOk();
-            $this->get('/records/'.$module.'/create')->assertOk();
+            // Appointments are worked on inside their case; their old pages redirect (StandardUserCrudTest).
+            $status = $module === 'appointments' ? 302 : 200;
+            $this->get('/records/'.$module)->assertStatus($status);
+            $this->get('/records/'.$module.'/create')->assertStatus($status);
         }$this->get('/calendar')->assertOk();
         $this->get('/mi-reports')->assertOk();
         $this->get('/settings')->assertOk();
@@ -185,7 +187,7 @@ class CrmTest extends TestCase
             }
             $this->post('/records/'.$module, $data)->assertSessionHasNoErrors()->assertRedirect();
             $record = CrmRecord::where('module', $module)->firstOrFail();
-            $this->get('/records/'.$module.'/'.$record->id)->assertOk();
+            $this->get('/records/'.$module.'/'.$record->id)->assertStatus($module === 'appointments' ? 302 : 200);
             if (isset($definition['fields']['case_id'])) {
                 $this->assertEquals($case->id, $record->case_id);
             }

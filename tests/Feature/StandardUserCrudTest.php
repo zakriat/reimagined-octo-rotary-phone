@@ -106,7 +106,7 @@ class StandardUserCrudTest extends TestCase
 
         // Appointments imported onto a rehab record, with and without a date.
         $undated = $make(['module' => 'appointments', 'case_id' => $rehab->id, 'title' => 'Al', 'status' => 'Scheduled', 'data' => ['expert' => 'Qamar Lodhi']]);
-        $this->get('/records/appointments/'.$undated->id.'/edit')->assertOk()->assertSee('<option value="'.$rehab->id.'" selected>', false);
+        $this->get('/records/appointments/'.$undated->id.'/edit')->assertRedirect('/records/rehab/'.$rehab->id);
         $this->put('/records/appointments/'.$undated->id, ['case_id' => $rehab->id, 'status' => 'Cancelled'])->assertSessionHasNoErrors();
         $this->assertSame('Cancelled', $undated->fresh()->status);
         $dated = $make(['module' => 'appointments', 'case_id' => $this->case->id, 'title' => 'Al', 'status' => 'Scheduled', 'due_date' => '2026-02-01', 'data' => ['starts_at' => '2026-02-01T10:00']]);
@@ -116,6 +116,26 @@ class StandardUserCrudTest extends TestCase
 
         $invoice = $make(['module' => 'invoices', 'case_id' => $this->case->id, 'reference' => 'INV-1', 'title' => 'INV-1', 'status' => 'Draft', 'data' => ['account_code' => '220']]);
         $this->assertMatchesRegularExpression('/<option value="220"\s+selected/', $this->get('/records/invoices/'.$invoice->id.'/edit')->getContent());
+    }
+
+    public function test_the_separate_appointment_pages_open_the_case_instead(): void
+    {
+        $appt = CrmRecord::create(['module' => 'appointments', 'case_id' => $this->case->id, 'title' => 'Al', 'status' => 'Scheduled', 'created_by' => $this->staff->id, 'data' => ['starts_at' => '2026-02-01T10:00']]);
+        $tab = '/records/cases/'.$this->case->id.'/edit?tab=expert';
+        $this->get('/records/appointments/'.$appt->id)->assertRedirect($tab);
+        $this->get('/records/appointments/'.$appt->id.'/edit')->assertRedirect($tab);
+        $this->get($tab)->assertOk();
+        $this->get('/records/appointments')->assertRedirect('/records/cases');
+        $this->get('/records/appointments/create')->assertRedirect('/records/cases');
+        $this->get('/records/appointments/999999')->assertNotFound();
+
+        // An archived case has no edit page, so its own page opens.
+        $this->case->forceFill(['archived_at' => now()])->save();
+        $this->get('/records/appointments/'.$appt->id)->assertRedirect('/records/cases/'.$this->case->id);
+        $this->get('/records/cases/'.$this->case->id)->assertOk();
+
+        $this->actingAs(User::factory()->create(['role' => 'staff', 'active' => true, 'permissions' => ['reports']]));
+        $this->get('/records/appointments/'.$appt->id)->assertForbidden();
     }
 
     public function test_new_case_page_suggests_the_next_mld_reference(): void
