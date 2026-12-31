@@ -401,6 +401,13 @@
                 notifTrigger.setAttribute('aria-expanded', 'false');
             }
         });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !notifPanel.hidden) {
+                notifPanel.hidden = true;
+                notifTrigger.setAttribute('aria-expanded', 'false');
+                notifTrigger.focus();
+            }
+        });
     }
 
     document.querySelectorAll('[data-submenu-toggle]').forEach((btn) => {
@@ -587,6 +594,43 @@ document.addEventListener('search', (e) => {
         if (!e.persisted) return;
         document.querySelectorAll('[data-sending]').forEach((form) => delete form.dataset.sending);
         document.querySelectorAll('[data-locked]').forEach((b) => { b.disabled = false; delete b.dataset.locked; });
+    });
+})();
+</script>
+@if($errors->any())
+<script>
+// After a refused save: mark each box the message is about, open its tab and go to the first one.
+window.addEventListener('load', () => {
+    const boxes = @json($errors->keys()).flatMap((key) => {
+        const name = key.replace(/\.\d+$/, '');
+        return [...document.querySelectorAll('main :is(input, select, textarea):not([type="hidden"])')].filter((el) => el.name === name || el.name === `${name}[]`).slice(0, 1);
+    });
+    boxes.forEach((box) => {
+        box.setAttribute('aria-invalid', 'true');
+        const clear = () => box.removeAttribute('aria-invalid');
+        box.addEventListener('input', clear);
+        box.addEventListener('change', clear);
+    });
+    const pane = boxes[0]?.closest('[data-overview-pane]');
+    if (pane?.hidden) document.querySelector(`[data-overview-tab="${pane.dataset.overviewPane}"]`)?.click();
+    boxes[0]?.focus();
+});
+</script>
+@endif
+<script>
+// Leaving a page with changes that aren't saved yet asks first. Forms marked data-warn-unsaved.
+(() => {
+    const forms = [...document.querySelectorAll('form[data-warn-unsaved]')];
+    if (!forms.length || document.querySelector('[data-read-only]')) return;
+    const values = (form) => JSON.stringify([...new FormData(form)].filter(([k]) => !k.startsWith('_'))
+        .map(([k, v]) => [k, v instanceof File ? v.name + v.size : v]));
+    const before = new Map();
+    // What the page itself fills in while opening isn't a change: compare with the first click or key press.
+    const remember = () => { forms.forEach((form) => before.has(form) || before.set(form, values(form))); };
+    ['pointerdown', 'keydown'].forEach((type) => document.addEventListener(type, remember, { capture: true, once: true }));
+    const refused = @json(session()->hasOldInput()); // came back from a refused save: nothing typed is saved yet
+    window.addEventListener('beforeunload', (e) => {
+        if (forms.some((form) => !form.dataset.sending && (refused || (before.has(form) && before.get(form) !== values(form))))) e.preventDefault();
     });
 })();
 </script>

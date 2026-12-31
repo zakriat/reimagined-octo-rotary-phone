@@ -55,20 +55,13 @@ class AppServiceProvider extends ServiceProvider
                                 'url' => '/mi-reports?tab=appointment',
                             ];
                         }
-                    }
-
-                    if ($user->canAccess('reports')) {
-                        $dueReports = CrmRecord::where('module', 'reports')
-                            ->whereNotIn('status', ['Approved', 'Sent'])
-                            ->where(function ($q) use ($today) {
-                                $q->whereNull('due_date')->orWhere('due_date', '<=', $today);
-                            })
-                            ->count();
+                        // The dashboard's "Cases awaiting expert report", which is also the list this opens.
+                        $dueReports = CrmRecord::where('module', 'cases')->where('status', 'Awaiting report')->count();
                         if ($dueReports > 0) {
                             $headerTasks[] = [
                                 'kind' => 'report',
-                                'title' => 'Reports due or awaited',
-                                'detail' => $dueReports.' expert report'.($dueReports === 1 ? '' : 's').' outstanding',
+                                'title' => 'Cases awaiting expert report',
+                                'detail' => $dueReports.' case'.($dueReports === 1 ? '' : 's').' waiting for a report',
                                 'url' => '/mi-reports?tab=report',
                             ];
                         }

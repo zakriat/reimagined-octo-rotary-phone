@@ -67,7 +67,7 @@
             </form>
         @endif
 
-        <p style="font-size:12px; color:#687787; margin:0 0 12px;">Showing {{ $reportRecords->count() }} matching record{{ $reportRecords->count() === 1 ? '' : 's' }}</p>
+        <p style="font-size:12px; color:#687787; margin:0 0 12px;">Showing {{ $reportRecords->firstItem() ?? 0 }}–{{ $reportRecords->lastItem() ?? 0 }} of {{ $reportRecords->total() }} matching record{{ $reportRecords->total() === 1 ? '' : 's' }}</p>
 
         <div class="table-scroll">
             <table class="sample-table">
@@ -96,6 +96,10 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+        <div class="medical-list-foot">
+            <span></span>
+            {{ $reportRecords->links('partials.pagination') }}
         </div>
     </section>
 </div>

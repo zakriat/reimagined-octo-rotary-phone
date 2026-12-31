@@ -57,7 +57,7 @@
         <article class="finance-kpi">
             <span>Sales invoices issued</span>
             <strong>£{{ number_format($salesIssuedMinor / 100, 2) }}</strong>
-            <small>Current period · live ledger</small>
+            <small>All time · live ledger</small>
         </article>
         <article class="finance-kpi overdue">
             <span>Receivables overdue</span>
@@ -67,12 +67,12 @@
         <article class="finance-kpi">
             <span>Payments received</span>
             <strong>£{{ number_format($paymentsReceivedMinor / 100, 2) }}</strong>
-            <small>Current period · live ledger</small>
+            <small>All time · live ledger</small>
         </article>
         <article class="finance-kpi costs">
             <span>Expert and case costs</span>
             <strong>£{{ number_format($totalCaseCosts, 2) }}</strong>
-            <small>Current period · live ledger</small>
+            <small>All time · live ledger</small>
         </article>
     </div>
 
@@ -181,7 +181,7 @@
                     <b>£{{ number_format($expertCosts, 2) }}</b>
                 </div>
                 <div>
-                    <span>Due this month</span>
+                    <span>Total case costs</span>
                     <b>£{{ number_format($totalCaseCosts, 2) }}</b>
                 </div>
                 <div>

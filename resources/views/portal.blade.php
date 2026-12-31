@@ -63,11 +63,13 @@
             </div>
         </div>
 
-        @if($cases->count() > 5)
-            <div class="portal-message-search">
+        @if($caseCount > 5)
+            <form method="get" action="/portal{{ $case ? '/'.$case->id : '' }}" class="portal-message-search" role="search">
+                @if($preview)<input type="hidden" name="preview" value="{{ $preview }}">@endif
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
-                <input id="portalCaseSearch" type="search" placeholder="Search case reference, client or instructing party" aria-label="Search cases">
-            </div>
+                <input id="portalCaseSearch" name="q" type="search" value="{{ request('q') }}" maxlength="100" autocomplete="off" placeholder="Search case reference, client or instructing party" aria-label="Search cases">
+                <button class="btn" type="submit">Search</button>
+            </form>
         @endif
 
         <div class="portal-case-table-wrap">
@@ -92,12 +94,18 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" style="text-align:center; padding:22px; color:#687787;">No cases are linked to this login yet.</td>
+                            <td colspan="5" style="text-align:center; padding:22px; color:#687787;">{{ $caseCount ? 'No cases match your search.' : 'No cases are linked to this login yet.' }}</td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
+        @if($cases->total())
+            <div class="portal-inbox-foot">
+                <span>Showing {{ $cases->firstItem() ?? 0 }}–{{ $cases->lastItem() ?? 0 }} of {{ $cases->total() }} cases</span>
+                {{ $cases->links('partials.pagination') }}
+            </div>
+        @endif
     </section>
     </div>
 </div>
@@ -113,13 +121,9 @@
             largerBtn.innerHTML = enabled ? 'A−&nbsp; STANDARD TEXT' : 'A+&nbsp; LARGER TEXT';
         });
     }
+    // Clearing the box with its × brings every case back.
     const search = document.getElementById('portalCaseSearch');
-    search?.addEventListener('input', () => {
-        const query = search.value.trim().toLowerCase();
-        document.querySelectorAll('[data-portal-case-row]').forEach((row) => {
-            row.hidden = query !== '' && !row.textContent.toLowerCase().includes(query);
-        });
-    });
+    search?.addEventListener('search', () => { if (search.value === '') search.form.submit(); });
 })();
 </script>
 @endsection

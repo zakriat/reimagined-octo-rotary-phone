@@ -34,7 +34,6 @@
                     <h2>{{ auth()->user()->role === 'admin' ? 'SUPER ADMIN TASK QUEUE' : 'TASK QUEUE' }}</h2>
                     <p class="admin-panel-copy">Prioritised work needing review or follow-up.</p>
                 </div>
-                @php($openTasks = collect($taskQueue)->sum('count'))
                 <span class="queue-clear"><i></i>{{ $openTasks ? $openTasks.' open' : 'All queues clear' }}</span>
             </div>
             <div class="admin-task-grid">
@@ -66,7 +65,7 @@
                     </a>
                 @endif
                 @if(auth()->user()->role === 'admin')
-                    <a class="admin-shortcut shortcut-blue" href="/settings#access-users">
+                    <a class="admin-shortcut shortcut-blue" href="/settings/access">
                         <span class="shortcut-icon">@include('partials.compact-motif', ['icon' => 'profile'])</span>
                         <span><strong>Access &amp; Users</strong><small>Review case access and user requests</small></span>
                     </a>
@@ -173,7 +172,9 @@
             @forelse($due as $item)
                 <div class="dashboard-state">
                     <div style="flex:1;">
-                        <strong><a href="/records/{{ $item->module }}/{{ $item->id }}">{{ $item->reference ? $item->reference.' · ' : '' }}{{ $item->title }}</a></strong>
+                        {{-- An appointment is titled with the expert; staff look for the case and client. --}}
+                        @php($shown = $item->module === 'appointments' && $item->parentCase ? $item->parentCase : $item)
+                        <strong><a href="/records/{{ $item->module }}/{{ $item->id }}">{{ $shown->reference ? $shown->reference.' · ' : '' }}{{ $shown->title }}</a></strong>
                         <small>{{ config('crm.'.$item->module.'.label') }} · Due {{ $item->due_date->format('d M Y') }}</small>
                     </div>
                     <span class="status-pill">{{ $item->status }}</span>

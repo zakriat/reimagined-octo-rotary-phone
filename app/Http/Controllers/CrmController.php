@@ -110,6 +110,11 @@ class CrmController extends Controller
         $unpaidInvoices = $r->user()->canAccess('invoices')
             ? CrmRecord::where('module', 'invoices')->whereNotIn('status', ['Paid', 'Void'])->count()
             : 0;
+        // A new case also waits for an appointment, so the total counts each case once.
+        $openTasks = $unpaidInvoices + ($r->user()->canAccess('cases')
+            ? CrmRecord::where('module', 'cases')->where(fn ($q) => $q->whereIn('status', ['New', 'Awaiting report'])
+                ->orWhere(fn ($q) => \App\Support\CaseStage::awaitingAppointment($q)))->count()
+            : 0);
         $activePortalUsers = User::where('role', 'client')->where('active', true)->count();
 
         $metrics = [
@@ -149,7 +154,12 @@ class CrmController extends Controller
         $openable = array_filter(array_keys($counts), $r->user()->canOpen(...));
         $due = CrmRecord::whereIn('module', $openable)
             ->whereNotNull('due_date')
-            ->whereNotIn('status', ['Completed', 'Archived', 'Done', 'Paid', 'Void', 'Cancelled', 'Sent'])
+            ->whereNotIn('status', ['Completed', 'Archived', 'Done', 'Paid', 'Void', 'Cancelled', 'Sent', 'Attended', 'Rescheduled'])
+            // An appointment is over once its case has moved on, even if nobody marked it Attended.
+            ->where(fn ($q) => $q->where('module', '!=', 'appointments')->orWhereNull('case_id')
+                ->orWhereIn('case_id', CrmRecord::where('module', 'cases')->whereIn('status', ['New', 'Active'])
+                    ->where(fn ($q) => $q->whereNull('data->appointment_status')->orWhere('data->appointment_status', '!=', 'Attended'))->select('id')))
+            ->with('parentCase')
             ->orderBy('due_date')
             ->limit(8)
             ->get();
@@ -216,6 +226,7 @@ class CrmController extends Controller
             'due',
             'metrics',
             'taskQueue',
+            'openTasks',
             'recentCases',
             'latestActivity',
             'teamTimeStats',
@@ -317,7 +328,7 @@ class CrmController extends Controller
             $dayCases = $allCases->filter($dayFilterFn);
             $dailyCounts = ['all' => $dayCases->count()];
             foreach (array_keys(\App\Support\CaseStage::all()) as $stage) {
-                $dailyCounts[$stage] = $dayCases->filter(fn ($c) => \App\Support\CaseStage::label($c) === $stage)->count();
+                $dailyCounts[$stage] = $dayCases->filter(fn ($c) => $stage === 'Completed' ? $c->status === $stage : \App\Support\CaseStage::label($c) === $stage)->count();
             }
 
             if ($selectedDay) {

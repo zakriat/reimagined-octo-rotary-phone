@@ -50,7 +50,7 @@
 </div>
 
 <div class="panel">
-    <form id="caseOverviewEditForm" method="post" enctype="multipart/form-data"
+    <form id="caseOverviewEditForm" data-warn-unsaved method="post" enctype="multipart/form-data"
         action="/records/cases/{{ $record->id }}">
         @csrf
         @method('PUT')
@@ -1692,7 +1692,7 @@
                     saving.</span>
             </div>
 
-            <form method="post" enctype="multipart/form-data"
+            <form data-warn-unsaved method="post" enctype="multipart/form-data"
                 action="/records/cases{{ $record->exists ? '/' . $record->id : '' }}">
                 @csrf
                 @if($record->exists)
@@ -1870,7 +1870,7 @@
                 </div>
             </div>
 
-            <form method="post" enctype="multipart/form-data"
+            <form data-warn-unsaved method="post" enctype="multipart/form-data"
                 action="/records/diagnostics{{ $record->exists ? '/' . $record->id : '' }}">
                 @csrf
                 @if($record->exists) @method('PUT') @endif
@@ -2040,7 +2040,7 @@
                 </div>
             </div>
 
-            <form method="post" enctype="multipart/form-data"
+            <form data-warn-unsaved method="post" enctype="multipart/form-data"
                 action="/records/rehab{{ $record->exists ? '/' . $record->id : '' }}">
                 @csrf
                 @if($record->exists) @method('PUT') @endif

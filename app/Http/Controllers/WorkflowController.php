@@ -127,21 +127,19 @@ class WorkflowController extends Controller
             ? CrmRecord::where('module', 'invoices')->selectRaw('status, sum(amount_minor) as amount')->groupBy('status')->get()
             : collect();
 
-        $reportRecords = collect();
+        $reportRecords = CrmRecord::whereRaw('1 = 0'); // nothing, unless a report below may be seen
         $exportModule = 'cases';
 
         if ($tab === 'payment' && $r->user()->canAccess('invoices')) {
             $exportModule = 'invoices';
             $reportRecords = CrmRecord::where('module', 'invoices')
                 ->whereNotIn('status', ['Paid', 'Void'])
-                ->orderBy('due_date')
-                ->get();
+                ->orderBy('due_date')->orderBy('id');
         } elseif ($tab === 'paid' && $r->user()->canAccess('invoices')) {
             $exportModule = 'invoices';
             $reportRecords = CrmRecord::where('module', 'invoices')
                 ->where('status', 'Paid')
-                ->latest('updated_at')
-                ->get();
+                ->latest('updated_at')->latest('id');
         } elseif ($r->user()->canAccess('cases')) {
             $q = CrmRecord::where('module', 'cases');
             if ($tab === 'appointment') {
@@ -155,8 +153,9 @@ class WorkflowController extends Controller
             } elseif ($tab === 'type' && $caseType !== '') {
                 $q->where('data->case_type', 'like', '%'.$caseType.'%');
             }
-            $reportRecords = $q->latest('updated_at')->get();
+            $reportRecords = $q->latest('updated_at')->latest('id');
         }
+        $reportRecords = $reportRecords->paginate(20)->withQueryString();
 
         $instructingParties = CrmRecord::where('module', 'cases')->get()->pluck('data.instructing_party')->filter()->unique()->sort()->values();
         $caseTypes = CrmRecord::where('module', 'cases')->get()->pluck('data.case_type')->filter()->unique()->sort()->values();
@@ -312,7 +311,7 @@ class WorkflowController extends Controller
         if ($user->role === 'client') {
             $view = $user->isIp() ? 'ip' : 'client';
             $preview = null;
-            $cases = CrmRecord::where('module', 'cases')->whereIn('id', \App\Support\Portal::caseIds($user))->latest('updated_at')->get();
+            $cases = CrmRecord::where('module', 'cases')->whereIn('id', \App\Support\Portal::caseIds($user));
         } else {
             $this->staff($r);
             $preview = in_array($r->query('preview'), ['client', 'ip'], true) ? $r->query('preview') : null;
@@ -320,8 +319,20 @@ class WorkflowController extends Controller
                 return redirect('/portal'.($id ? '/'.$id : '').'?preview=client');
             }
             $view = $preview;
-            $cases = CrmRecord::where('module', 'cases')->latest('updated_at')->get();
+            $cases = CrmRecord::where('module', 'cases');
         }
+        $caseCount = $cases->count();
+        $search = mb_strtolower(trim(mb_substr((string) $r->string('q'), 0, 100)));
+        if ($search !== '') {
+            // lower(): MySQL compares text inside JSON with capitals and small letters as different.
+            $column = fn (string $name) => DB::raw('lower('.$cases->getGrammar()->wrap($name).')');
+            $cases->where(function ($q) use ($column, $search) {
+                foreach (['reference', 'title', 'data->client_name', 'data->instructing_party', 'status'] as $name) {
+                    $q->orWhere($column($name), 'like', '%'.$search.'%');
+                }
+            });
+        }
+        $cases = $cases->latest('updated_at')->orderBy('id')->paginate(20)->withQueryString();
 
         $case = $id ? $this->access($r, $id) : null;
         $timeline = [];
@@ -339,7 +350,7 @@ class WorkflowController extends Controller
             }
         }
 
-        return view('portal', compact('cases', 'case', 'timeline', 'view', 'preview'));
+        return view('portal', compact('cases', 'caseCount', 'case', 'timeline', 'view', 'preview'));
     }
 
     /** IP Partner: the firm's file handler logins, to approve, refuse or switch off. */

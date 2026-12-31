@@ -26,6 +26,9 @@ class CaseStage
         'Report received' => 70, 'Report sent' => 80, 'Completed' => 100,
     ];
 
+    /** Appointment statuses on a case that mean a new appointment is still needed. */
+    private const APPOINTMENT_OFF = ['DNA', 'Reschedule', 'Re-examination', 'Cancelled', 'Rescheduled'];
+
     /** @return array<string, string> stage => status */
     public static function all(): array
     {
@@ -58,17 +61,28 @@ class CaseStage
     /** Limit a case query to one stage. A case with no stage yet counts as the stage of the same name as its status. */
     public static function filter(\Illuminate\Database\Eloquent\Builder $query, string $stage): void
     {
+        if ($stage === 'Completed') {
+            $query->where('status', 'Completed'); // a finished case, also when its stage still says Report sent
+
+            return;
+        }
         $query->where(fn ($q) => $q->where('data->stage', $stage)
             ->orWhere(fn ($q) => $q->whereNull('data->stage')->where('status', $stage)));
     }
 
     /**
      * Cases waiting for an appointment, for the bell, the dashboard and the MI report alike: new or active,
-     * without those already booked (their status is Active too).
+     * without those already booked: by stage (their status is Active too), or by a dated appointment that still stands.
      */
     public static function awaitingAppointment(\Illuminate\Database\Eloquent\Builder $query): void
     {
-        $query->whereIn('status', ['New', 'Active'])->where(fn ($q) => $q->whereNull('data->stage')->orWhere('data->stage', '!=', 'Appointment scheduled'));
+        $booked = CrmRecord::where('module', 'appointments')->whereNotNull('case_id')->whereIn('status', ['Scheduled', 'Confirmed', 'Attended'])
+            ->whereNotNull('data->starts_at')->where('data->starts_at', '!=', '')->select('case_id');
+        $query->whereIn('status', ['New', 'Active'])
+            ->where(fn ($q) => $q->whereNull('data->stage')->orWhere('data->stage', '!=', 'Appointment scheduled'))
+            ->where(fn ($q) => $q->whereIn('data->appointment_status', self::APPOINTMENT_OFF)
+                ->orWhere(fn ($q) => $q->where(fn ($q) => $q->whereNull('data->appointment_date')->orWhere('data->appointment_date', ''))
+                    ->whereNotIn('id', $booked)));
     }
 
     /** The case's stage, or the stage its status stands for when it has none yet. */

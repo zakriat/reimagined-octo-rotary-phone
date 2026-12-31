@@ -136,7 +136,7 @@
                 </div>
                 <div class="daily-case-metrics">
                     @foreach(['all' => 'ALL CASES'] + array_combine(array_keys(\App\Support\CaseStage::all()), array_map('strtoupper', array_keys(\App\Support\CaseStage::all()))) as $key => $label)
-                        <a class="daily-metric-card {{ $dailyFilter === $key ? 'selected' : '' }}" href="/records/cases?{{ http_build_query(array_filter(['daily' => $key, 'day' => $selectedDay])) }}">
+                        <a class="daily-metric-card {{ $dailyFilter === $key ? 'selected' : '' }}" @if($key === 'Completed') title="All finished cases, including those with the report sent" @endif href="/records/cases?{{ http_build_query(array_filter(['daily' => $key, 'day' => $selectedDay])) }}">
                             <b>{{ $dailyCounts[$key] ?? 0 }}</b>
                             <span>{{ $label }}</span>
                         </a>
@@ -192,7 +192,7 @@
                             <th>Progress</th>
                         @elseif(! ($kindList ?? false) && ! $contactList)
                             <th>Name / Title</th>
-                            <th>Status</th>
+                            <th>{{ $module === 'contacts' ? 'Type' : 'Status' }}</th>
                             <th>Updated</th>
                         @endif
                         <th>Action</th>
@@ -311,7 +311,7 @@
                     @empty
                         <tr>
                             <td colspan="{{ $module === 'cases' ? 9 : (($kindList ?? false) ? 10 : ['Expert' => 6, 'Solicitor' => 9][$contactList] ?? 5) }}" style="text-align:center; padding: 24px; color: #687787;">
-                                {{ $showArchived ? 'No archived records.' : 'No records found. Create a record to get started.' }}
+                                {{ request()->anyFilled(['q', 'status', 'stage', 'online', 'day']) || request('daily', 'all') !== 'all' ? 'No records match your search. Try another word or clear the filters.' : ($showArchived ? 'No archived records.' : 'No records found. Create a record to get started.') }}
                             </td>
                         </tr>
                     @endforelse
