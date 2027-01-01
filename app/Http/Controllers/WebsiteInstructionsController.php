@@ -24,7 +24,7 @@ class WebsiteInstructionsController extends OnlineInstructionsController
         $user = $request->user();
         $token = Str::random(64);
 
-        Cache::put($this->cacheKey($token), $user->id, now()->addHour());
+        Cache::put($this->cacheKey($token), ['id' => $user->id, 'login' => $this->fingerprint($user)], now()->addHour());
 
         return response()->json([
             'token' => $token,
@@ -39,9 +39,9 @@ class WebsiteInstructionsController extends OnlineInstructionsController
         $this->requireWebsite($request);
         $token = $request->bearerToken();
         abort_unless(is_string($token) && preg_match('/^[A-Za-z0-9]{64}$/D', $token), 401);
-        $ownerId = Cache::get($this->cacheKey($token));
-        $owner = $ownerId ? User::query()->whereKey($ownerId)->where('active', true)->first() : null;
-        abort_unless($owner, 401, 'Sign in again to send your instruction.');
+        $signIn = Cache::get($this->cacheKey($token));
+        $owner = $signIn ? User::query()->whereKey($signIn['id'])->where('active', true)->first() : null;
+        abort_unless($owner && hash_equals($signIn['login'], $this->fingerprint($owner)), 401, 'Sign in again to send your instruction.');
         $request->setUserResolver(fn () => $owner);
 
         return $this->store($request);
@@ -51,6 +51,12 @@ class WebsiteInstructionsController extends OnlineInstructionsController
     {
         $origin = config('online_intake.website_origin');
         abort_unless(config('online_intake.enabled') && $origin && $request->header('Origin') === $origin, 404);
+    }
+
+    /** Changes with the password, firm or any other edit to the login, which ends website sign-ins as it does CRM ones. */
+    private function fingerprint(User $user): string
+    {
+        return hash_hmac('sha256', implode('|', [$user->password, $user->contact_id, $user->updated_at?->timestamp]), config('app.key'));
     }
 
     private function cacheKey(string $token): string

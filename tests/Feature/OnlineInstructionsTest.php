@@ -180,6 +180,35 @@ class OnlineInstructionsTest extends TestCase
             ->assertUnauthorized();
     }
 
+    public function test_website_sign_in_ends_when_the_password_firm_or_access_changes(): void
+    {
+        $origin = 'https://website.example.test';
+        config(['online_intake.enabled' => true, 'online_intake.sample_only' => false, 'online_intake.website_origin' => $origin]);
+        $handler = $this->handler();
+        $otherFirm = CrmRecord::create(['module' => 'contacts', 'reference' => 'CON-OTHER', 'title' => 'Other Solicitors', 'status' => 'Active',
+            'created_by' => $handler->id, 'data' => ['type' => 'Solicitor', 'name' => 'Other Solicitors']]);
+        $changes = [
+            'password' => fn () => $handler->update(['password' => 'a-new-password']),
+            'firm' => fn () => $handler->update(['contact_id' => $otherFirm->id]),
+            'switched off and on again' => function () use ($handler) {
+                $this->travel(5)->seconds();
+                $handler->update(['active' => false]);
+                $handler->update(['active' => true]);
+            },
+        ];
+        $password = 'password';
+        foreach ($changes as $name => $change) {
+            $this->travel(61)->seconds(); // a new minute for the request limit
+            $token = $this->postJson('/api/website-instructions/sign-in', ['email' => $handler->email, 'password' => $password], ['Origin' => $origin])
+                ->assertOk()->json('token');
+            $headers = ['Origin' => $origin, 'Authorization' => 'Bearer '.$token];
+            $this->postJson('/api/website-instructions', $this->details(), $headers)->assertSuccessful();
+            $change();
+            $this->assertSame(401, $this->postJson('/api/website-instructions', $this->details(), $headers)->status(), $name);
+            $password = 'a-new-password';
+        }
+    }
+
     private function handler(): User
     {
         $creator = User::factory()->create();
