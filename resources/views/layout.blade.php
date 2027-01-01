@@ -151,6 +151,11 @@
                     NEW INSTRUCTIONS
                 </a>
 
+                <a class="nav {{ request()->routeIs('cases.unallocated') ? 'sel' : '' }}" href="{{ route('cases.unallocated') }}">
+                    <span class="motif" aria-hidden="true">▤</span>
+                    UNALLOCATED CASES
+                </a>
+
                 @php($casesOpen = request()->is('records/cases') || (request()->is('records/cases/*') && !request()->is('records/cases/create') && !request()->is('records/cases/*/edit')))
                 <button type="button" class="feature-nav {{ $casesOpen ? 'sel' : '' }}" data-submenu-toggle="casesSubnav" aria-expanded="{{ $casesOpen ? 'true' : 'false' }}">
                     <span class="feature-label">

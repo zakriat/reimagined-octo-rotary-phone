@@ -40,6 +40,8 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
     Route::get('/portal/{id?}', [WorkflowController::class, 'portal'])->whereNumber('id');
     Route::post('/cases/{id}/time', [WorkflowController::class, 'time'])->whereNumber('id');
     Route::get('/', [CrmController::class, 'dashboard']);
+    Route::get('/unallocated-cases', [CrmController::class, 'index'])
+        ->defaults('module', 'cases')->name('cases.unallocated');
     Route::get('/records/{module}', [CrmController::class, 'index']);
     Route::get('/records/{module}/create', [CrmController::class, 'form']);
     Route::get('/records/{module}/export', [CrmController::class, 'export'])->middleware('throttle:10,1');

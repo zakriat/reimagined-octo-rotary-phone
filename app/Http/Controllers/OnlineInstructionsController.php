@@ -194,7 +194,7 @@ class OnlineInstructionsController extends Controller
         return $this->receipt($case, $case->wasRecentlyCreated ? 201 : 200);
     }
 
-    private function instructingParty(Request $request): CrmRecord
+    protected function instructingParty(Request $request): CrmRecord
     {
         abort_unless(config('online_intake.enabled'), 404);
         $user = $request->user();

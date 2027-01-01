@@ -5,9 +5,11 @@
 <div class="section-kicker">{{ $module === 'cases' ? 'MEDICAL CASES' : ($module === 'contacts' ? 'REFERENCE DATA' : 'WORKFLOW REGISTER') }}</div>
 <div class="titlebar">
     <div>
-        <h1 class="title">{{ $module === 'cases' ? 'LIST OF MEDICAL CASES' : strtoupper($def['label']) }}</h1>
+        <h1 class="title">{{ ($unallocated ?? false) ? 'UNALLOCATED CASES' : ($module === 'cases' ? 'LIST OF MEDICAL CASES' : strtoupper($def['label'])) }}</h1>
         <div class="subtitle">
-            @if($module === 'cases')
+            @if($unallocated ?? false)
+                Website instructions awaiting review.
+            @elseif($module === 'cases')
                 Browse the case register, with the latest updates shown first.
             @else
                 Manage and filter {{ strtolower($def['label']) }} records.
@@ -67,7 +69,7 @@
                     @endif
                 @endif
             </div>
-            <form method="get" action="/records/{{ $module }}" class="medical-list-tools">
+            <form method="get" action="{{ ($unallocated ?? false) ? route('cases.unallocated') : '/records/'.$module }}" class="medical-list-tools">
                 @if(request('type'))
                     <input type="hidden" name="type" value="{{ request('type') }}">
                 @endif

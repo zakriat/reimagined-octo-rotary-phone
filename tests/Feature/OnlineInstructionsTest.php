@@ -144,6 +144,42 @@ class OnlineInstructionsTest extends TestCase
         ];
     }
 
+    public function test_website_login_is_scoped_to_intake_and_puts_a_case_in_the_staff_queue(): void
+    {
+        $origin = 'https://website.example.test';
+        config(['online_intake.enabled' => true, 'online_intake.sample_only' => false, 'online_intake.website_origin' => $origin]);
+        $handler = $this->handler();
+        $credentials = ['email' => $handler->email, 'password' => 'password'];
+        $headers = ['Origin' => $origin];
+
+        $this->postJson('/api/website-instructions/sign-in', $credentials, ['Origin' => 'https://other.example.test'])
+            ->assertNotFound();
+        $this->postJson('/api/website-instructions', $this->details(), $headers)->assertUnauthorized();
+        $token = $this->postJson('/api/website-instructions/sign-in', $credentials, $headers)
+            ->assertOk()->assertJsonPath('firm', 'Example Solicitors')->json('token');
+        $details = $this->details();
+        $response = $this->postJson('/api/website-instructions', $details, $headers + ['Authorization' => 'Bearer '.$token])
+            ->assertCreated();
+        $reference = $response->json('reference');
+        $this->postJson('/api/website-instructions', $details, $headers + ['Authorization' => 'Bearer '.$token])
+            ->assertOk()->assertJsonPath('reference', $reference);
+        $this->assertDatabaseCount('crm_records', 2);
+        $case = CrmRecord::where('reference', $reference)->firstOrFail();
+        $this->assertSame('New', $case->status);
+        $this->assertSame($handler->id, $case->created_by);
+
+        CrmRecord::create(['module' => 'cases', 'reference' => 'MLD250001', 'title' => 'Staff Case', 'status' => 'New', 'created_by' => $handler->id, 'data' => []]);
+        $this->actingAs(User::factory()->create(['role' => 'admin', 'active' => true]))
+            ->get('/unallocated-cases')->assertOk()->assertSee('UNALLOCATED CASES')
+            ->assertViewHas('records', fn ($records) => $records->pluck('reference')->all() === [$reference]);
+        $this->get('/records/cases')->assertOk()->assertViewHas('records', fn ($records) => $records->total() === 2);
+        $case->update(['status' => 'Active']);
+        $this->get('/unallocated-cases')->assertOk()->assertViewHas('records', fn ($records) => $records->total() === 0);
+        $handler->update(['active' => false]);
+        $this->postJson('/api/website-instructions', $this->details(), $headers + ['Authorization' => 'Bearer '.$token])
+            ->assertUnauthorized();
+    }
+
     private function handler(): User
     {
         $creator = User::factory()->create();
