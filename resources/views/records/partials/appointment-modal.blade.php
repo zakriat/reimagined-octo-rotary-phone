@@ -7,7 +7,7 @@
 @php($apptKindOld = old('_appointment_kind'))
 <dialog class="directory-dialog appointment-dialog" id="appointmentModal" aria-labelledby="appointmentModalTitle"
     @if($apptErrors->any()) data-reopen="{{ $apptKindOld }}" @endif>
-    <form class="directory-entry-form" method="post" data-appointment-form
+    <form class="directory-entry-form" method="post" data-appointment-form data-warn-draft="Appointment not booked" @if($apptErrors->any()) data-refused @endif
         data-action-base="/cases/{{ $record->id }}/appointments/">
         @csrf
         <input type="hidden" name="_appointment_kind" value="{{ $apptKindOld }}" data-appointment-kind>
@@ -147,6 +147,7 @@
                 dst.value = src.value;
             });
         }
+        form.dispatchEvent(new Event('unsaved:start', { bubbles: true }));
         modal.showModal();
         form.querySelector('[name="appt[appointment_date]"]').focus();
     };
@@ -164,7 +165,9 @@
         statusSelect.addEventListener('focus', () => { statusBefore = statusSelect.value; });
         statusSelect.addEventListener('change', () => {
             const kind = { 'Reschedule': 'reschedule', 'Re-examination': 're-examination' }[statusSelect.value];
-            if (kind) open(kind); else statusBefore = statusSelect.value;
+            if (!kind) { statusBefore = statusSelect.value; return; }
+            statusSelect.value = statusBefore; // an action, not a change to the case
+            open(kind);
         });
     }
 

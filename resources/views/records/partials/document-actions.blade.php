@@ -5,7 +5,7 @@
         @if($previewKind) data-doc-view="{{ $doc->name }}"@if($previewKind === 'converted') data-doc-converted @endif data-doc-download="/documents/{{ $doc->id }}" @endif>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.3-6 9.5-6 9.5 6 9.5 6-3.3 6-9.5 6-9.5-6-9.5-6Z" fill="#e9f2f5" stroke="#456b97" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="#CE524E" stroke="#253246" stroke-width="1.4"/></svg>
     </a>
-    <a class="case-icon-action download" href="/documents/{{ $doc->id }}" aria-label="Download {{ $doc->name }}" title="Download">
+    <a class="case-icon-action download" href="/documents/{{ $doc->id }}" download aria-label="Download {{ $doc->name }}" title="Download">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" fill="#e8f5ee" stroke="#456b97" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 4v10.5M7.8 10.5 12 14.7l4.2-4.2" fill="none" stroke="#65a483" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </a>
     @if($canDelete ?? auth()->user()->canDelete('cases'))

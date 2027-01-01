@@ -120,9 +120,15 @@ class AuditFixesTest extends TestCase
     public function test_case_forms_warn_about_unsaved_changes_and_a_refused_save_marks_the_box(): void
     {
         $case = $this->make('cases', 'Ann', ['reference' => 'MLD260001']);
-        $this->get("/records/cases/$case->id/edit")->assertOk()->assertSee('id="caseOverviewEditForm" data-warn-unsaved', false)->assertSee('const refused = false', false);
+        $this->get("/records/cases/$case->id/edit")->assertOk()->assertSee('id="caseOverviewEditForm" data-warn-unsaved', false)->assertDontSee('data-refused', false)
+            ->assertSee('data-warn-draft="Case note not added"', false)->assertSee('data-warn-draft="Document not uploaded"', false)->assertSee('data-warn-draft="Appointment not booked"', false);
         $this->followingRedirects()->from("/records/cases/$case->id/edit")
-            ->put("/records/cases/$case->id", ['reference' => 'MLD260001', 'client_name' => '', 'status' => 'New'])
-            ->assertSee('Please check the form')->assertSee('"client_name"', false)->assertSee('const refused = true', false);
+            ->put("/records/cases/$case->id", ['_opened_at' => $case->fresh()->version(), 'reference' => 'MLD260001', 'client_name' => '', 'status' => 'New'])
+            ->assertSee('Please check the form')->assertSee('"client_name"', false)->assertSeeInOrder(['id="caseOverviewEditForm"', 'data-refused', 'action="/records/cases/'], false);
+
+        // A refused reschedule is about the pop-up only: the case itself has nothing unsaved.
+        $html = $this->followingRedirects()->from("/records/cases/$case->id/edit")->post("/cases/$case->id/appointments/reschedule", ['_appointment_kind' => 'reschedule', 'appt' => []])->getContent();
+        $this->assertSame(1, substr_count($html, 'data-refused'));
+        $this->assertMatchesRegularExpression('/data-warn-draft="Appointment not booked"\s+data-refused/', $html);
     }
 }

@@ -4,7 +4,7 @@
         <h2>Uploaded Documents</h2><span class="tag">{{ $documents->count() }} {{ $documents->count() === 1 ? 'file' : 'files' }}</span>
     </div>
     @unless($readOnly ?? false)
-    <form method="post" enctype="multipart/form-data" action="/cases/{{ $record->id }}/documents" style="margin-bottom:14px;">
+    <form data-warn-draft="Document not uploaded" method="post" enctype="multipart/form-data" action="/cases/{{ $record->id }}/documents" style="margin-bottom:14px;">
         @csrf
         @include('records.partials.dropzone', ['name' => 'document', 'id' => 'recordDocUpload', 'label' => 'Upload a document', 'hint' => 'PDF, Word, JPEG or PNG · 10 MB maximum', 'accept' => '.pdf,.doc,.docx,.jpg,.jpeg,.png', 'drop' => 'Drop the document here', 'required' => true])
         <div class="fieldgrid doc-type-grid">

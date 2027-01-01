@@ -50,7 +50,7 @@
 </div>
 
 <div class="panel">
-    <form id="caseOverviewEditForm" data-warn-unsaved method="post" enctype="multipart/form-data"
+    <form id="caseOverviewEditForm" data-warn-unsaved @if(session()->hasOldInput() && (! $record->exists || old('_opened_at') !== null)) data-refused @endif method="post" enctype="multipart/form-data"
         action="/records/cases/{{ $record->id }}">
         @csrf
         @method('PUT')
@@ -670,7 +670,7 @@
                     <button type="button" class="btn" id="toggleOverviewNoteBtn" aria-expanded="false">+ Add
                         note</button>
                 </div>
-                <form id="overviewNoteForm" method="post" action="/cases/{{ $record->id }}/notes" hidden
+                <form id="overviewNoteForm" data-warn-draft="Case note not added" method="post" action="/cases/{{ $record->id }}/notes" hidden
                     style="margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid #edf0f4;">
                     @csrf
                     <label for="overviewNoteBody">Add note</label>
@@ -840,7 +840,7 @@
             <div class="headrow">
                 <h2>Diagnostics Information</h2>
             </div>
-            <input form="caseOverviewEditForm" type="hidden" name="diag_source_type" id="diagSourceTypeInput"
+            <input form="caseOverviewEditForm" type="hidden" name="diag_source_type" id="diagSourceTypeInput" data-label="Diagnostics Type"
                 value="{{ $diagSourceSaved }}">
             <div class="field" style="margin-bottom:6px;">
                 <div class="label">Diagnostics Type <em style="color:#CE524E;">*</em></div>
@@ -996,7 +996,7 @@
             <div class="headrow">
                 <h2>Rehabilitation Information</h2>
             </div>
-            <input form="caseOverviewEditForm" type="hidden" name="rehab_source_type" id="rehabSourceTypeInput"
+            <input form="caseOverviewEditForm" type="hidden" name="rehab_source_type" id="rehabSourceTypeInput" data-label="Rehab Type"
                 value="{{ $rehabSourceSaved }}">
             <div class="field" style="margin-bottom:6px;">
                 <div class="label">Rehab Type <em style="color:#CE524E;">*</em></div>
@@ -1355,7 +1355,7 @@
                                 <div class="headrow">
                                     <h2>Uploaded Case Documents</h2><span class="tag">{{ $documents->count() }} files</span>
                                 </div>
-                                <form method="post" enctype="multipart/form-data" action="/cases/{{ $record->id }}/documents"
+                                <form data-warn-draft="Document not uploaded" method="post" enctype="multipart/form-data" action="/cases/{{ $record->id }}/documents"
                                     style="margin-bottom:14px;">
                                     @csrf
                                     @include('records.partials.dropzone', ['name' => 'document', 'id' => 'overviewDocUpload', 'label' => 'Upload a case document', 'hint' => 'PDF, Word, JPEG or PNG · 10 MB maximum', 'accept' => '.pdf,.doc,.docx,.jpg,.jpeg,.png', 'drop' => 'Drop the case document here', 'required' => true])
@@ -1692,7 +1692,7 @@
                     saving.</span>
             </div>
 
-            <form data-warn-unsaved method="post" enctype="multipart/form-data"
+            <form data-warn-unsaved @if(session()->hasOldInput() && (! $record->exists || old('_opened_at') !== null)) data-refused @endif method="post" enctype="multipart/form-data"
                 action="/records/cases{{ $record->exists ? '/' . $record->id : '' }}">
                 @csrf
                 @if($record->exists)
@@ -1870,7 +1870,7 @@
                 </div>
             </div>
 
-            <form data-warn-unsaved method="post" enctype="multipart/form-data"
+            <form data-warn-unsaved @if(session()->hasOldInput() && (! $record->exists || old('_opened_at') !== null)) data-refused @endif method="post" enctype="multipart/form-data"
                 action="/records/diagnostics{{ $record->exists ? '/' . $record->id : '' }}">
                 @csrf
                 @if($record->exists) @method('PUT') @endif
@@ -2040,7 +2040,7 @@
                 </div>
             </div>
 
-            <form data-warn-unsaved method="post" enctype="multipart/form-data"
+            <form data-warn-unsaved @if(session()->hasOldInput() && (! $record->exists || old('_opened_at') !== null)) data-refused @endif method="post" enctype="multipart/form-data"
                 action="/records/rehab{{ $record->exists ? '/' . $record->id : '' }}">
                 @csrf
                 @if($record->exists) @method('PUT') @endif

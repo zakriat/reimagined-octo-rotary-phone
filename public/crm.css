@@ -2015,9 +2015,23 @@ dialog.confirm-dialog { width: min(440px, calc(100vw - 24px)); padding: 20px 22p
 .confirm-dialog-actions .btn.danger { background: #CE524E; border-color: #CE524E; color: #fff; }
 .confirm-dialog-actions .btn.danger:hover { background: #b9433f; border-color: #b9433f; }
 
-dialog.confirm-dialog[data-tone="archive"] .confirm-dialog-icon { background: #fff7e0; }
+dialog.confirm-dialog:is([data-tone="archive"], [data-tone="warning"]) .confirm-dialog-icon { background: #fff7e0; }
 dialog.confirm-dialog[data-tone="send"] .confirm-dialog-icon { background: #eaf6ef; }
 .confirm-dialog-icon svg[hidden] { display: none; }
+
+/* What isn't saved yet, in the "Unsaved changes" box (public/unsaved-changes.js) */
+.confirm-dialog-body > div { flex: 1; min-width: 0; }
+.unsaved-list { max-height: min(300px, 45vh); margin-top: 10px; overflow-y: auto; border: 1px solid #dfe6ee; border-radius: 9px; }
+.unsaved-list:empty { display: none; }
+.unsaved-list > :not(:first-child), .unsaved-list details > div > * + * { border-top: 1px solid #e8edf2; }
+.unsaved-list summary { padding: 10px 12px; color: #05014a; font-size: 13px; font-weight: 600; cursor: pointer; }
+.unsaved-list details > div { border-top: 1px solid #e8edf2; background: #f8fafc; }
+.unsaved-row { display: block; width: 100%; padding: 9px 12px; border: 0; background: none; color: #4d5d70; font: inherit; font-size: 12px; line-height: 1.4; text-align: left; cursor: pointer; }
+.unsaved-row strong { display: block; color: #05014a; font-weight: 600; }
+.unsaved-row span { overflow-wrap: anywhere; }
+.unsaved-row:hover, .unsaved-list summary:hover { background: #edf5f9; }
+.unsaved-row:focus-visible, .unsaved-list summary:focus-visible { outline: 2px solid #438bb7; outline-offset: -2px; }
+.is-changed-field { outline: 3px solid #438bb7 !important; outline-offset: 2px; }
 
 /* New Instructions: AI reading of the dropped email / document (records/partials/intake-ai.blade.php) */
 .ai-outlook-note[hidden], .ai-intake[hidden] { display: none; }

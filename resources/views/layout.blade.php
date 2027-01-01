@@ -540,7 +540,7 @@ document.addEventListener('search', (e) => {
             <small data-doc-viewer-note hidden>Word document · converted to PDF for viewing</small>
         </div>
         <div class="doc-viewer-actions">
-            <a class="btn" data-doc-viewer-download href="#">Download</a>
+            <a class="btn" data-doc-viewer-download href="#" download>Download</a>
             <a class="btn" data-doc-viewer-tab href="#" target="_blank" rel="noopener">Open in new tab ↗</a>
             <button type="button" class="doc-viewer-close" data-doc-viewer-close aria-label="Close viewer">✕</button>
         </div>
@@ -577,6 +577,8 @@ document.addEventListener('search', (e) => {
     viewer.addEventListener('close', () => { frame.src = 'about:blank'; });
 })();
 </script>
+{{-- Before the send-once script below, so a form held back by the warning isn't locked. --}}
+<script src="/unsaved-changes.js?v={{ filemtime(public_path('unsaved-changes.js')) }}"></script>
 <script>
 // A second click on Save while the first is still being sent would save twice, so a form goes out once.
 (() => {
@@ -617,33 +619,18 @@ window.addEventListener('load', () => {
 });
 </script>
 @endif
-<script>
-// Leaving a page with changes that aren't saved yet asks first. Forms marked data-warn-unsaved.
-(() => {
-    const forms = [...document.querySelectorAll('form[data-warn-unsaved]')];
-    if (!forms.length || document.querySelector('[data-read-only]')) return;
-    const values = (form) => JSON.stringify([...new FormData(form)].filter(([k]) => !k.startsWith('_'))
-        .map(([k, v]) => [k, v instanceof File ? v.name + v.size : v]));
-    const before = new Map();
-    // What the page itself fills in while opening isn't a change: compare with the first click or key press.
-    const remember = () => { forms.forEach((form) => before.has(form) || before.set(form, values(form))); };
-    ['pointerdown', 'keydown'].forEach((type) => document.addEventListener(type, remember, { capture: true, once: true }));
-    const refused = @json(session()->hasOldInput()); // came back from a refused save: nothing typed is saved yet
-    window.addEventListener('beforeunload', (e) => {
-        if (forms.some((form) => !form.dataset.sending && (refused || (before.has(form) && before.get(form) !== values(form))))) e.preventDefault();
-    });
-})();
-</script>
 <dialog class="crm-dialog confirm-dialog" id="confirmDialog" aria-labelledby="confirmDialogTitle" aria-describedby="confirmDialogText">
     <div class="confirm-dialog-body">
         <span class="confirm-dialog-icon" aria-hidden="true">
             <svg data-icon="delete" viewBox="0 0 24 24"><path d="M6.5 7.5h11l-.9 12a1.5 1.5 0 0 1-1.5 1.4H8.9a1.5 1.5 0 0 1-1.5-1.4z" fill="#fde7e5" stroke="#253246" stroke-width="1.5" stroke-linejoin="round"/><path d="M4.5 7.5h15M9.5 7.5V5.2c0-.7.5-1.2 1.2-1.2h2.6c.7 0 1.2.5 1.2 1.2v2.3" fill="none" stroke="#253246" stroke-width="1.5" stroke-linecap="round"/><path d="M10.3 11v6M13.7 11v6" stroke="#CE524E" stroke-width="1.7" stroke-linecap="round"/></svg>
             <svg data-icon="archive" viewBox="0 0 24 24" hidden><rect x="3.5" y="4" width="17" height="4.5" rx="1.2" fill="#ffd15a" stroke="#253246" stroke-width="1.5"/><path d="M5 8.5h14v10a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 18.5z" fill="#e9f2f5" stroke="#253246" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 12h4" stroke="#CE524E" stroke-width="1.8" stroke-linecap="round"/></svg>
             <svg data-icon="send" viewBox="0 0 24 24" hidden><path d="M3.5 11.5 20 4l-5.5 16-3.2-6.3z" fill="#e8f5ee" stroke="#253246" stroke-width="1.5" stroke-linejoin="round"/><path d="m11.3 13.7 4.2-4.2" stroke="#65a483" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <svg data-icon="warning" viewBox="0 0 24 24" hidden><path d="M12 4 21 19.5H3z" fill="#ffd15a" stroke="#253246" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 10v4.5M12 17v.2" stroke="#CE524E" stroke-width="1.8" stroke-linecap="round"/></svg>
         </span>
         <div>
             <h2 id="confirmDialogTitle">Are you sure?</h2>
             <p id="confirmDialogText"></p>
+            <div data-confirm-extra></div>
         </div>
     </div>
     <div class="confirm-dialog-actions">
@@ -656,37 +643,42 @@ window.addEventListener('load', () => {
     const dialog = document.getElementById('confirmDialog');
     if (!dialog) return;
     const accept = dialog.querySelector('[data-confirm-accept]');
+    const cancel = dialog.querySelector('[data-confirm-cancel]');
     let pending = null;
+    // Asks in the CRM's own box; go() runs only when the person agrees.
+    window.confirmBox = (words, go) => {
+        pending = go;
+        dialog.querySelectorAll('[data-icon]').forEach((svg) => svg.toggleAttribute('hidden', svg.dataset.icon !== words.icon));
+        dialog.dataset.tone = words.icon;
+        accept.classList.toggle('danger', words.icon === 'delete');
+        dialog.querySelector('h2').textContent = words.title;
+        dialog.querySelector('p').textContent = words.text;
+        dialog.querySelector('[data-confirm-extra]').replaceChildren(...(words.extra ? [words.extra] : []));
+        accept.textContent = words.ok;
+        cancel.textContent = words.cancel || 'Cancel';
+        dialog.showModal();
+        cancel.focus();
+    };
     document.addEventListener('click', (e) => {
         const trigger = e.target.closest('[data-confirm]');
         if (!trigger || trigger.dataset.confirmed === '1') return;
         e.preventDefault();
         e.stopPropagation();
-        pending = trigger;
-        const icon = trigger.dataset.confirmIcon || 'delete';
-        dialog.querySelectorAll('[data-icon]').forEach((svg) => svg.toggleAttribute('hidden', svg.dataset.icon !== icon));
-        dialog.dataset.tone = icon;
-        accept.classList.toggle('danger', icon === 'delete');
-        dialog.querySelector('h2').textContent = trigger.dataset.confirmTitle || 'Are you sure?';
-        dialog.querySelector('p').textContent = trigger.dataset.confirm;
-        accept.textContent = trigger.dataset.confirmOk || 'Confirm';
-        dialog.showModal();
-        dialog.querySelector('[data-confirm-cancel]').focus();
+        const d = trigger.dataset;
+        window.confirmBox({ icon: d.confirmIcon || 'delete', title: d.confirmTitle || 'Are you sure?', text: d.confirm, ok: d.confirmOk || 'Confirm' }, () => {
+            trigger.dataset.confirmed = '1';
+            trigger.click();
+            delete trigger.dataset.confirmed;
+        });
     }, true);
-    dialog.querySelector('[data-confirm-cancel]').addEventListener('click', () => dialog.close());
+    cancel.addEventListener('click', () => dialog.close());
     dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
-    dialog.addEventListener('close', () => { if (dialog.returnValue !== 'ok') pending = null; dialog.returnValue = ''; });
+    dialog.addEventListener('close', () => { if (!dialog.open) pending = null; });
     accept.addEventListener('click', () => {
-        const trigger = pending;
-        dialog.returnValue = 'ok';
-        dialog.close();
+        const go = pending;
         pending = null;
-        if (!trigger) return;
-        accept.disabled = true;
-        trigger.dataset.confirmed = '1';
-        trigger.click();
-        delete trigger.dataset.confirmed;
-        accept.disabled = false;
+        dialog.close();
+        go?.();
     });
 })();
 </script>
